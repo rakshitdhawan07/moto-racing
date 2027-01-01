@@ -63,6 +63,7 @@ New to it? Set **Riding aids** to "Full + auto braking" and leave the racing lin
 
 ## Features
 
+- Championship: four rounds across both circuits with points, standings and rivals whose form changes from race to race. Progress is saved after every round.
 - Two circuits: Meridian Raceway (3.9 km, fast and flowing) and Kestrel Hill (3.1 km, hairpins up a 60 m hill and a plunge back down). Records, ghosts and challenge links are separate for each.
 - Leaning steers the bike. Braking, drive and cornering share each tyre's grip, which produces wheelies, stoppies, lowsides and highsides.
 - NPC riders use the same physics as the player, with no rubber-banding. They overtake, slipstream and leave racing room.
@@ -83,7 +84,7 @@ If it still runs slowly, choose a lower **Graphics** setting in the menu.
 ## Code layout
 
 ```
-src/sim/     Track, bike physics, NPC riders, race rules, ghost laps, challenge links (no rendering code)
+src/sim/     Track, bike physics, NPC riders, race rules, championship, ghost laps, challenge links (no rendering code)
 src/view/    Sky, scenery, bikes and riders, particles, textures
 src/main.js  Game loop, cameras, menus, adaptive resolution
 src/audio.js, src/input.js, src/hud.js

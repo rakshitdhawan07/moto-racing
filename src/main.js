@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Track, CIRCUITS, wrapAngle } from './sim/track.js';
 import { Race, DT } from './sim/race.js';
 import { Ghosts } from './sim/ghost.js';
+import { ROUNDS, POINTS, ME, newSeason, gridFor, addResult, standings, finished, readSeason } from './sim/season.js';
 import { encodeLap, decodeLap, cleanName } from './sim/link.js';
 import { World } from './view/world.js';
 import { Fleet, LIVERIES } from './view/fleet.js';
@@ -73,15 +74,16 @@ function adapt(ms) {
 const saveKey = (k) => (track.id === 'meridian' ? '' : track.id + '.') + k, ghostPose = {};
 const trackGhosts = () => { const key = saveKey('ghost.'), g = new Ghosts(track, { load: (k) => store.get(key + k, null), save: (k, v) => store.set(key + k, v) }); g.challenge = dare?.track === track.id ? dare : null; return g; };
 let ghosts = trackGhosts();
-let trial = false; ghostBike.group.visible = false;
+let trial = false, cup = false, season = readSeason(store.get('season', null)); ghostBike.group.visible = false;
 
 // --- state --------------------------------------------------------------------------
 let race, mode = 'menu', acc = 0, camMode = store.get('cam', 0), colors = [], attractT = 0, focus = 0, over = 0;
 const S = Array.from({ length: 12 }, () => ({}));
+function liveryOf(rider) { const mine = +opts().livery, rest = LIVERIES.filter((_, i) => i !== mine); return rider < 0 ? LIVERIES[mine] : rest[rider % rest.length]; }
 function setRace(o, attract) {
   race = new Race(track, o); fx.clear(); over = 0; acc = 0;
-  const mine = +opts().livery, rest = LIVERIES.filter((_, i) => i !== mine); colors = [];
-  race.entries.forEach((e, i) => { colors[i] = e.isPlayer ? LIVERIES[mine] : rest[i % rest.length]; fleet.setLivery(i, colors[i][0], colors[i][1]); });
+  colors = [];
+  race.entries.forEach((e, i) => { colors[i] = liveryOf(e.rider); fleet.setLivery(i, colors[i][0], colors[i][1]); });
   fleet.setCount(race.entries.length);
   cam.ready = false; if (attract) { race.countdown = 0.01; for (let i = 0; i < 120 * 12; i++) race.step(); }
   for (const e of race.entries) interpolate(e.bike, S[e.slot], 1); // the camera may run before the first frame
@@ -91,25 +93,45 @@ function useTrack(id) { // swaps the circuit everywhere; the caller then starts 
   pickTrack(id); if (id === track.id) return; track = getTrack(id); cam.tv = null; hud.setTrack(track); ghosts = trackGhosts(); rebuild();
 }
 const attract = () => setRace({ laps: 99, opponents: 7, level: 'medium', playerAI: true }, true);
-async function startRace(kind = trial) {
-  trial = kind;
-  audio.start(); const o = opts(), note = touch ? await touch.begin(o) : ''; if (touch) $('psens').value = o.sens;
+async function startRace(kind = trial, champ = cup) {
+  trial = kind; cup = champ;
+  audio.start(); if (cup) useTrack(ROUNDS[season.results.length]); const o = opts(), note = touch ? await touch.begin(o) : ''; if (touch) $('psens').value = o.sens;
   store.set('opts', o);
   if (o.quality !== quality) { quality = o.quality; rebuild(); }
-  setRace({ laps: trial ? Infinity : +o.laps, opponents: trial ? 0 : +o.opponents, level: o.level, assists: o.assists, autoGears: o.gears === 'auto' });
+  setRace({ ...(cup ? { laps: season.laps, level: season.level, grid: gridFor(season) } : { laps: trial ? Infinity : +o.laps, opponents: trial ? 0 : +o.opponents, level: o.level }), assists: o.assists, autoGears: o.gears === 'auto' });
   ghosts.begin(); world.guide.visible = o.line === 'on'; show('race'); document.activeElement?.blur();
   updateCamera(0.016, 1); await renderer.compileAsync(scene, camera); last = performance.now();
+  if (cup) hud.message(`Round ${season.results.length + 1} of ${ROUNDS.length}`, `${track.name}: you start ${ord(race.player.pos)}`, 3);
   if (note) hud.message('Touch steering', `${note}: drag your left thumb to steer`, 4);
 }
-function show(m) { mode = m; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('results').hidden = m !== 'results'; $('share').hidden = true; $('invite').hidden = !trial || !myLap(); $('hud').hidden = m === 'menu' || m === 'results'; if (touch) { touch.release(); touch.awake(m === 'race'); } }
+function show(m) { mode = m; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('results').hidden = m !== 'results'; $('share').hidden = $('season').hidden = true; $('invite').hidden = !trial || !myLap(); $('hud').hidden = m === 'menu' || m === 'results'; if (touch) { touch.release(); touch.awake(m === 'race'); } }
 function toMenu() { attract(); world.guide.visible = false; show('menu'); showDare(); }
-form.addEventListener('submit', (e) => { e.preventDefault(); startRace(e.submitter?.id === 'tt'); });
+form.addEventListener('submit', (e) => { e.preventDefault(); if (e.submitter?.id === 'cup') openSeason(); else startRace(e.submitter?.id === 'tt', false); });
 form.track.addEventListener('change', () => { useTrack(form.track.value); attract(); world.guide.visible = false; $('tt').textContent = ghosts.challenge ? `Beat ${rivalName()}` : 'Time trial'; });
 form.livery.addEventListener('change', () => { const i = race.player.slot; colors[i] = LIVERIES[+form.livery.value]; fleet.setLivery(i, colors[i][0], colors[i][1]); });
-$('resume').onclick = () => { if (touch) { audio.start(); touch.fullscreen(); touch.tilt.centre(); } show('race'); }; $('restart').onclick = $('again').onclick = () => startRace(); $('quit').onclick = $('tomenu').onclick = toMenu;
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race') show('pause'); });
+$('resume').onclick = () => { if (touch) { audio.start(); touch.fullscreen(); touch.tilt.centre(); } show('race'); }; $('restart').onclick = () => startRace(); $('again').onclick = () => (cup ? openSeason() : startRace()); $('quit').onclick = $('tomenu').onclick = toMenu;
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race') pause(); });
 const soundLabel = () => { $('sound').textContent = audio.muted ? 'Sound: off' : 'Sound: on'; };
 if (touch) audio.muted = store.get('muted', false); soundLabel(); $('sound').onclick = () => { audio.muted = !audio.muted; store.set('muted', audio.muted); soundLabel(); };
+// --- championship ---
+const cells = (tag, list) => list.map((c) => { const d = document.createElement(tag); d.append(c); return d; });
+// Until round one is finished the season follows the menu settings; after that laps, rivals and skill are fixed.
+const freshSeason = () => { const o = opts(); return newSeason({ laps: +o.laps, opponents: +o.opponents, level: o.level }); };
+let sure = false;
+function openSeason() {
+  store.set('opts', opts()); if (!season?.results.length) season = freshSeason(); sure = false;
+  const n = season.results.length, end = finished(season), table = standings(season), place = table.findIndex((r) => r.rider === ME) + 1, skill = [...form.level.options].find((x) => x.value === season.level).text;
+  if (!end) useTrack(ROUNDS[n]); attract(); world.guide.visible = false; show('menu'); $('menu').hidden = true; $('season').hidden = false;
+  $('sTitle').textContent = end ? (place === 1 ? 'You are the champion!' : `You finished the season ${ord(place)}`) : `Round ${n + 1} of ${ROUNDS.length}: ${CIRCUITS[ROUNDS[n]].name}`;
+  $('sInfo').textContent = `${season.laps} lap${season.laps > 1 ? 's' : ''} a round, ${season.opponents} rivals, ${skill} skill. ` + (end ? `${table[0].rider === ME ? table[1].name + ' was second' : table[0].name + ' took the title'}.` : n ? 'Everyone starts where they finished the last race.' : 'You start last in round one. A win is worth 25 points. Change laps, rivals or skill in the menu first.');
+  $('sGo').textContent = end ? 'New season' : n ? `Start round ${n + 1}` : 'Start season'; $('sNew').textContent = 'New season'; $('sNew').hidden = end || !n;
+  const head = document.createElement('tr'); head.append(...cells('th', ['', 'Rider', ...ROUNDS.map((_, i) => `R${i + 1}`), 'Points'])); $('sHead').replaceChildren(head);
+  $('sRows').replaceChildren(...table.map((r, i) => { const row = document.createElement('tr'), chip = document.createElement('i'), who = document.createElement('span'); if (r.rider === ME) row.className = 'me'; chip.className = 'chip'; chip.style.background = liveryOf(r.rider)[0]; who.append(chip, r.name); row.append(...cells('td', [n ? i + 1 : '', who, ...ROUNDS.map((_, k) => (k < n ? ord(r.places[k] + 1) : '·')), r.points])); return row; }));
+  $('sGo').focus();
+}
+$('sGo').onclick = () => { if (finished(season)) { season = null; openSeason(); } else startRace(false, true); };
+$('sNew').onclick = () => { if (!sure) { sure = true; $('sNew').textContent = 'Erase this season?'; return; } season = null; store.set('season', null); openSeason(); };
+$('sMenu').onclick = toMenu;
 // --- challenge links: the whole ghost travels in the part of the address after #, which browsers never send to a server ---
 const myLap = () => (ghosts.best.flying ? 'flying' : ghosts.best.standing ? 'standing' : null), rivalName = (first) => dare?.name || (first ? 'Your friend' : 'your friend');
 function showDare(bad) {
@@ -119,7 +141,7 @@ function showDare(bad) {
 }
 if (dare || badLink) showDare(badLink);
 addEventListener('hashchange', () => { if (location.hash.startsWith('#c=')) location.reload(); });
-$('accept').onclick = () => { useTrack(dare.track); startRace(true); };
+$('accept').onclick = () => { useTrack(dare.track); startRace(true, false); };
 $('dareOpts').onclick = () => { $('dare').hidden = true; form.hidden = false; };
 $('decline').onclick = () => { dare = ghosts.challenge = null; history.replaceState(null, '', location.pathname + location.search); showDare(); };
 const shareText = () => `I did ${fmt(ghosts.best[myLap()].time)} at ${track.name} on Apex 1000. Can you beat my ghost?`;
@@ -138,18 +160,22 @@ $('copy').onclick = async () => {
 };
 const sideways = () => !touch || innerWidth >= innerHeight;
 if (touch) {
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && mode === 'race') show('pause'); });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && mode === 'race') pause(); });
   $('psens').addEventListener('input', () => { form.sens.value = $('psens').value; touch.tilt.full = fullTilt(form.sens.value); store.set('opts', opts()); });
   // Phones may drop the graphics context in the background; the baked sky and textures go with it.
   renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
 }
 
+// Once you have crossed the line the result stands, so leaving the race shows it instead of pausing.
+function pause() { if (race.player.finished) results(); else show('pause'); }
 function results() {
   const me = race.player; $('rtitle').textContent = me.pos === 1 ? 'You won' : `You finished ${ord(me.pos)}`;
   // Riders still on track are classified by projecting their pace to the flag.
   const est = (e) => (e.finished ? e.finishTime : race.time + (race.laps * track.length - e.progress) / Math.max(35, e.progress / race.time));
   const L = [...race.entries].map((e) => [est(e), e]).sort((a, b) => a[0] - b[0]);
-  $('rows').replaceChildren(...L.map(([t, e], i) => { const r = document.createElement('tr'); if (e.isPlayer) r.className = 'me'; for (const c of [i + 1, e.name, i ? `+${(t - L[0][0]).toFixed(3)}` : fmt(t), fmt(e.best)]) { const d = document.createElement('td'); d.textContent = c; r.append(d); } return r; }));
+  if (cup) { season = addResult(season, L.map(([, e]) => e.rider)); store.set('season', season); }
+  $('rPts').hidden = !cup; $('again').textContent = cup ? 'Standings' : 'Race again';
+  $('rows').replaceChildren(...L.map(([t, e], i) => { const r = document.createElement('tr'); if (e.isPlayer) r.className = 'me'; for (const c of [i + 1, e.name, i ? `+${(t - L[0][0]).toFixed(3)}` : fmt(t), fmt(e.best), ...(cup ? [`+${POINTS[i]}`] : [])]) { const d = document.createElement('td'); d.textContent = c; r.append(d); } return r; }));
   show('results'); $('again').focus();
 }
 
@@ -197,7 +223,7 @@ const sunQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lo
 
 function keys() {
   for (const c of input.take()) {
-    if (mode === 'race') { if (c === 'KeyC') { camMode = (camMode + 1) % 3; store.set('cam', camMode); } else if (c === 'KeyR') race.respawnPlayer(); else if (c === 'KeyE') race.player.bike.input.up = true; else if (c === 'KeyQ') race.player.bike.input.down = true; else if (c === 'Escape' || c === 'KeyP') show('pause'); }
+    if (mode === 'race') { if (c === 'KeyC') { camMode = (camMode + 1) % 3; store.set('cam', camMode); } else if (c === 'KeyR') race.respawnPlayer(); else if (c === 'KeyE') race.player.bike.input.up = true; else if (c === 'KeyQ') race.player.bike.input.down = true; else if (c === 'Escape' || c === 'KeyP') pause(); }
     else if (mode === 'pause' && (c === 'Escape' || c === 'KeyP')) show('race'); if (c === 'KeyM') { audio.muted = !audio.muted; soundLabel(); }
   }
 }
@@ -249,5 +275,5 @@ function frame(now) {
   frames++; if (now - fpsT > 500) { hud.text('fps', `${Math.round((frames * 1000) / (now - fpsT))} fps`); fpsT = now; frames = 0; }
 }
 attract(); world.guide.visible = false; show('menu');
-renderer.compileAsync(scene, camera).then(() => { $('go').disabled = $('tt').disabled = $('accept').disabled = false; $('go').textContent = 'Start race'; last = performance.now(); requestAnimationFrame(frame); });
-if (import.meta.env.DEV) window.__g = { get track() { return track; }, get race() { return race; }, get mode() { return mode; }, renderer, res, stats, camera, scene, input, get world() { return world; }, set cam(v) { camMode = v; }, S, fleet, audio, get ghosts() { return ghosts; }, ghostBike, step(n) { for (let i = 0; i < n; i++) { race.step(); if (trial) lapDone(ghosts.step(race)); } } };
+renderer.compileAsync(scene, camera).then(() => { $('go').disabled = $('tt').disabled = $('cup').disabled = $('accept').disabled = false; $('go').textContent = 'Start race'; last = performance.now(); requestAnimationFrame(frame); });
+if (import.meta.env.DEV) window.__g = { get track() { return track; }, get race() { return race; }, get mode() { return mode; }, get season() { return season; }, renderer, res, stats, camera, scene, input, get world() { return world; }, set cam(v) { camMode = v; }, S, fleet, audio, get ghosts() { return ghosts; }, ghostBike, step(n) { for (let i = 0; i < n; i++) { race.step(); if (trial) lapDone(ghosts.step(race)); } } };

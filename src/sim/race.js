@@ -7,20 +7,21 @@ export const LEVELS = {
   medium: { mu: 1.0, brake: 7.8, spread: 0.10 },
   hard: { mu: 1.13, brake: 8.9, spread: 0.08 },
 };
-const NAMES = ['M. Reyes', 'K. Tanaka', 'L. Moretti', 'J. Holt', 'A. Novak', 'D. Okafor', 'S. Lindqvist', 'T. Beaumont', 'R. Iyer', 'C. Duarte', 'P. Kowalski'];
+export const NAMES = ['M. Reyes', 'K. Tanaka', 'L. Moretti', 'J. Holt', 'A. Novak', 'D. Okafor', 'S. Lindqvist', 'T. Beaumont', 'R. Iyer', 'C. Duarte', 'P. Kowalski'];
 
 export class Race {
-  constructor(track, { laps = 3, opponents = 7, level = 'medium', assists = 'standard', autoGears = true, playerAI = false } = {}) {
+  constructor(track, { laps = 3, opponents = 7, level = 'medium', assists = 'standard', autoGears = true, playerAI = false, grid = null } = {}) {
+    // grid: optional starting order for a championship, [{ rider, q }] with rider -1 for the player and q from 0 (fastest) to 1
     this.track = track; this.laps = laps; this.time = 0; this.phase = 'grid'; this.countdown = 5.2; this.events = [];
-    const L = LEVELS[level], total = opponents + 1, playerSlot = total - 1;
+    const L = LEVELS[level], total = grid ? grid.length : opponents + 1, playerSlot = grid ? grid.findIndex((g) => g.rider < 0) : total - 1;
     this.entries = [];
     for (let slot = 0; slot < total; slot++) {
-      const bike = new Bike(track, slot), back = 9 + slot * 7.5, isPlayer = slot === playerSlot;
+      const bike = new Bike(track, slot), back = 9 + slot * 7.5, isPlayer = slot === playerSlot, rider = grid ? grid[slot].rider : slot, who = Math.max(0, rider);
       bike.reset(track.n - back / track.ds, slot % 2 ? 2.6 : -2.6, 0);
-      const e = { bike, isPlayer, slot, name: isPlayer ? 'YOU' : NAMES[slot % NAMES.length], progress: -back, lapStart: 0, lap: 1, laps: [], best: Infinity, finished: false, finishTime: 0, pos: slot + 1, lastS: bike.loc.s, maxSpeed: 0 };
+      const e = { bike, isPlayer, slot, rider: isPlayer ? -1 : rider, name: isPlayer ? 'YOU' : NAMES[who % NAMES.length], progress: -back, lapStart: 0, lap: 1, laps: [], best: Infinity, finished: false, finishTime: 0, pos: slot + 1, lastS: bike.loc.s, maxSpeed: 0 };
       if (!isPlayer || playerAI) {
-        const q = opponents > 1 ? slot / (opponents - 0.999) : 0; // front of the grid is quicker
-        e.ai = new Rider(bike, { mu: L.mu - L.spread * Math.min(1, q), brake: L.brake - 0.8 * Math.min(1, q), seed: slot + 1, aggression: 0.4 + ((slot * 7) % 5) / 8 });
+        const q = grid ? grid[slot].q : opponents > 1 ? slot / (opponents - 0.999) : 0; // front of the grid is quicker
+        e.ai = new Rider(bike, { mu: L.mu - L.spread * Math.min(1, q), brake: L.brake - 0.8 * Math.min(1, q), seed: who + 1, aggression: 0.4 + ((who * 7) % 5) / 8 });
       } else { bike.assist = ASSISTS[assists]; bike.autoGears = autoGears; this.player = e; }
       if (isPlayer) this.player = e;
       this.entries.push(e);
