@@ -96,7 +96,7 @@ export class World {
     const t = this.t, W = [0.95, 0.95, 0.95], main = (this.isMain = (i) => t.x[i] > -300 && t.x[i] < 330 && Math.abs(t.z[i]) < 12);
     for (const s of [-1, 1]) {
       const wall = s > 0 ? t.wallR : t.wallL, d = (i, e = 0) => s * (wall[i] + e);
-      const vert = (test, mat, h, vs, out = 0, base = 0) => { for (const [a, b] of this.#runs(test)) { const m = this.#strip(a, b, (i) => { const c = [[d(i, out), base, ...W, 0], [d(i, out), base + h, ...W, 1]]; return s > 0 ? c : c.reverse(); }, vs, mat); this.#swapUV(m); m.castShadow = mat !== this.mat.fence; } };
+      const vert = (test, mat, h, vs, out = 0, base = 0) => { for (const [a, b] of this.#runs(test)) { const m = this.#strip(a, b, (i) => { const c = [[d(i, out), base, ...W, 0], [d(i, out), base + h, ...W, 1]]; return s > 0 ? c : c.reverse(); }, vs, mat); this.#swapUV(m, s > 0 && mat === this.mat.banner); m.castShadow = mat !== this.mat.fence; } };
       const gravel = (i) => wall[i] > 19;
       vert((i) => !main(i) && !gravel(i), this.mat.armco, 0.95, 1 / 3);
       vert(gravel, this.mat.tyres, 1.15, 1 / 4.4);
@@ -106,7 +106,8 @@ export class World {
       vert((i) => gravel(i) || (main(i) && s < 0), this.mat.fence, 3.2, 1 / 1.6, 1.4, 0.8);
     }
   }
-  #swapUV(m) { const uv = m.geometry.attributes.uv, k = m.material === this.mat.fence ? 2 : 1; for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, v, u * k * (m.material === this.mat.banner ? 0.5 : 1)); } }
+  // Lay textures along the wall. Seen from the track, the right-hand side runs right to left, so lettering there is flipped.
+  #swapUV(m, flip = false) { const uv = m.geometry.attributes.uv, k = m.material === this.mat.fence ? 2 : 1; for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, flip ? -v : v, u * k * (m.material === this.mat.banner ? 0.5 : 1)); } }
 
   height(x, z) {
     const t = this.t; let best = Infinity, bi = 0, sw = 0, sh = 0;

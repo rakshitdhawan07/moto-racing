@@ -13,7 +13,7 @@ import { Hud, fmt, ord } from './hud.js';
 const $ = (id) => document.getElementById(id), form = $('opts');
 LIVERIES.forEach((l, i) => form.livery.add(new Option(l[2], i)));
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('apex.' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('apex.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
-if (TOUCH) { form.quality.value = 'low'; form.opponents.value = '5'; form.gears.options[1].text = 'Manual (+ and − buttons)'; } // gentler defaults for phones
+if (TOUCH) { form.quality.value = 'low'; form.opponents.value = '5'; form.assists.value = 'beginner'; form.level.value = 'easy'; form.gears.options[1].text = 'Manual (+ and − buttons)'; } // gentler defaults for phones
 for (const [k, v] of Object.entries(store.get('opts', {}))) if (form[k]) form[k].value = v;
 const opts = () => Object.fromEntries(new FormData(form));
 

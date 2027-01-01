@@ -38,6 +38,7 @@ export class TouchControls {
     this.#hold($('pSteer'), (e, r, x0) => { const x = clamp((e.clientX - x0) / 75, -1, 1); this.steer = Math.sign(x) * Math.abs(x) ** 1.3; }, () => { this.steer = 0; });
     for (const [id, code] of [['bPause', 'Escape'], ['bCam', 'KeyC'], ['bReset', 'KeyR'], ['bUp', 'KeyE'], ['bDown', 'KeyQ']]) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); press(code); });
     addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('blur', () => this.release());
+    for (const t of ['touchend', 'touchcancel']) addEventListener(t, (e) => { if (!e.touches.length) this.release(); }); // never leave a pedal stuck on
     addEventListener('deviceorientation', (e) => this.tilt.sample(e.beta, e.gamma, screen.orientation?.angle ?? window.orientation ?? 0));
   }
   #hold(el, move, end) {
