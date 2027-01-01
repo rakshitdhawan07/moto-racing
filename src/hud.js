@@ -4,13 +4,14 @@ const ord = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd',
 export { ord };
 export class Hud {
   constructor(track) {
-    this.t = track; this.c = {}; this.tach = $('tach'); this.tg = this.tach.getContext('2d'); this.map = $('map'); this.mg = this.map.getContext('2d');
+    this.c = {}; this.tach = $('tach'); this.tg = this.tach.getContext('2d'); this.map = $('map'); this.mg = this.map.getContext('2d'); this.msgT = 0; this.frame = 0; this.setTrack(track);
+  }
+  setTrack(track) { // draws the map background once
     const xs = [...track.x], zs = [...track.z], x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), W = 380, H = 270, p = 24, k = Math.min((W - 2 * p) / (x1 - x0), (H - 2 * p) / (z1 - z0));
     this.map.width = W; this.map.height = H; this.mp = (x, z) => [p + (x - x0) * k, p + (z - z0) * k];
     this.bg = document.createElement('canvas'); this.bg.width = W; this.bg.height = H; const g = this.bg.getContext('2d'); g.lineJoin = 'round';
     for (const [w, c] of [[13, 'rgba(8,10,13,.75)'], [6, '#f3f4f5']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); for (let i = 0; i < track.n; i += 4) g.lineTo(...this.mp(track.x[i], track.z[i])); g.closePath(); g.stroke(); }
     const [sx, sy] = this.mp(track.x[0], track.z[0]); g.fillStyle = '#e10600'; g.fillRect(sx - 2, sy - 10, 4, 20);
-    this.msgT = 0; this.frame = 0;
   }
   text(id, v) { if (this.c[id] !== v) { this.c[id] = v; $(id).textContent = v; } } // touch the DOM only on change
   cls(id, c, on) { const k = id + c; if (this.c[k] !== on) { this.c[k] = on; $(id).classList.toggle(c, on); } }

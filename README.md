@@ -2,7 +2,7 @@
 
 ![Racing through a right-hand corner](docs/screenshot.jpg)
 
-A single-player superbike racing game that runs in the browser, on computers and phones. Race up to 11 NPC riders around a 3.95 km circuit, with handling driven by a purpose-built motorcycle physics model.
+A single-player superbike racing game that runs in the browser, on computers and phones. Race up to 11 NPC riders around two circuits, with handling driven by a purpose-built motorcycle physics model.
 
 **[Play it in your browser](https://rakshitdhawan07.github.io/moto-racing/)**
 
@@ -63,6 +63,7 @@ New to it? Set **Riding aids** to "Full + auto braking" and leave the racing lin
 
 ## Features
 
+- Two circuits: Meridian Raceway (3.9 km, fast and flowing) and Kestrel Hill (3.1 km, hairpins up a 60 m hill and a plunge back down). Records, ghosts and challenge links are separate for each.
 - Leaning steers the bike. Braking, drive and cornering share each tyre's grip, which produces wheelies, stoppies, lowsides and highsides.
 - NPC riders use the same physics as the player, with no rubber-banding. They overtake, slipstream and leave racing room.
 - Three skill levels, three levels of riding aids, and automatic or manual gearbox.
@@ -90,4 +91,4 @@ src/touch.js Tilt steering, on-screen pedals, phone-only browser features
 tests/       Tests that run the simulation in Node
 ```
 
-To change the circuit, edit `POINTS` at the top of `src/sim/track.js`, then run `npm test` to check that the layout is valid.
+To add a circuit, add an entry to `CIRCUITS` at the top of `src/sim/track.js`, then run `npm test` to check that the layout is valid. Changing an existing circuit makes its saved ghosts and challenge links stop working.

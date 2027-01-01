@@ -59,3 +59,5 @@ body.touch #hud.trial #msgbox{top:36%}body.touch #delta{top:84px;left:calc(50% -
 /* challenge links */
 #share{background:#0b0d10}#dare p,#share p{font-size:18px;line-height:1.35;margin-bottom:6px}#dareT{overflow-wrap:anywhere}.name{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:18px;margin-top:10px}
 #myName,#shareUrl{font:inherit;font-size:18px;color:inherit;background:rgba(255,255,255,.1);border:0;border-bottom:2px solid rgba(255,255,255,.4);padding:8px 10px;width:220px;-webkit-user-select:text;user-select:text}#shareUrl{width:100%;height:60px}#shareMsg{margin-top:12px;min-height:1.4em}
+body.touch #opts .wide{grid-column:1/-1}
+@media(max-height:370px) and (orientation:landscape){body.touch h1{font-size:30px;margin:0}body.touch #opts label{min-height:36px}body.touch input[type=range]{height:30px}body.touch #opts button{margin-top:7px;padding:8px}}

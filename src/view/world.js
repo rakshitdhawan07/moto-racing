@@ -61,7 +61,7 @@ export class World {
     return out;
   }
 
-  grassTint(x, z) { const n = fbm(x * 0.02, z * 0.02), m = vnoise(x * 0.12, z * 0.12); const k = 0.52 + n * 0.42 + m * 0.12; return [k * (0.82 + n * 0.34), k * 0.98, k * 0.70]; }
+  grassTint(x, z) { const n = fbm(x * 0.02, z * 0.02), m = vnoise(x * 0.12, z * 0.12); const k = 0.52 + n * 0.42 + m * 0.12; const dry = this.t.theme.dry; return [k * (0.82 + n * 0.34) * (1 + 0.42 * dry), k * 0.98, k * 0.70 * (1 - 0.22 * dry)]; }
 
   #road() {
     const t = this.t, n = t.n, ds = [-HW, -5.6, -4.6, -3.6, -2.6, -1.6, -0.6, 0.4, 1.4, 2.4, 3.4, 4.4, 5.4, HW];
@@ -114,7 +114,7 @@ export class World {
     for (let i = 0; i < t.n; i += 6) { const dx = x - t.x[i], dz = z - t.z[i], q = dx * dx + dz * dz; if (q < best) { best = q; bi = i; } const w = 1 / (q * q + 1); sw += w; sh += w * t.y[i]; }
     const d = Math.sqrt(best), w = Math.max(t.wallL[bi], t.wallR[bi]);
     this.dist = d; this.wall = w;
-    const hills = (fbm(x * 0.0042 + 3, z * 0.0042 + 8) - 0.36) * 46 + (vnoise(x * 0.02, z * 0.02) - 0.5) * 4;
+    const hills = t.theme.hills * (fbm(x * 0.0042 + 3, z * 0.0042 + 8) - 0.36) * 46 + (vnoise(x * 0.02, z * 0.02) - 0.5) * 4;
     return sh / sw - 1.5 * (1 - smooth(w + 2, w + 14, d)) + hills * smooth(w + 12, w + 190, d);
   }
 
@@ -161,7 +161,7 @@ export class World {
     for (const u of this.corners().filter((_, i) => i % 3 === 1).slice(0, 4)) { const k = Math.sign(t.k[u.i]), d = -k * ((k > 0 ? t.wallL : t.wallR)[u.i] + 9), o = t.place(u.i, d, {}); const fx = -k * -Math.sin(o.psi) * -1, fz = -k * Math.cos(o.psi) * -1; this.#stand(o.x, o.z, Math.atan2(fx, fz), 56, o.y - 1.2); }
     // start gantry
     const g = [], sx = t.x[0] + 3; for (const z of [-9.2, 9.2]) this.#box(g, 0.6, 7.4, 0.6, sx, y + 3.4, z, '#2a2f35'); this.#box(g, 0.9, 1.7, 19, sx, y + 7.2, 0, '#1a1d22'); this.#solid(g);
-    const lab = T.label('MERIDIAN  RACEWAY', '#14171c', '#ffffff'); for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(15, 1.5), new THREE.MeshStandardMaterial({ map: lab, roughness: 0.5 })); b.rotation.y = (s * Math.PI) / 2; b.position.set(sx + s * 0.47, y + 7.2, 0); this.group.add(b); }
+    const lab = T.label(t.name.toUpperCase().replace(' ', '  '), '#14171c', '#ffffff'); for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(15, 1.5), new THREE.MeshStandardMaterial({ map: lab, roughness: 0.5 })); b.rotation.y = (s * Math.PI) / 2; b.position.set(sx + s * 0.47, y + 7.2, 0); this.group.add(b); }
     this.lamps = []; for (let i = 0; i < 5; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.2, 20).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#160304', emissive: '#ff1206', emissiveIntensity: 0 })); l.position.set(sx - 0.55, y + 5.85, -2.4 + i * 1.2); this.lamps.push(l); this.group.add(l); }
     const lb = []; this.#box(lb, 0.25, 1.0, 6.4, sx - 0.38, y + 5.85, 0, '#08090a'); this.#solid(lb);
   }
@@ -188,7 +188,7 @@ export class World {
       if (d < this.wall + 9 || d > 420 || (Math.abs(z) < 60 && x > -260 && x < 260)) continue;
       const clump = fbm(x * 0.011 + 50, z * 0.011); if (r() > smooth(0.40, 0.60, clump) + 0.05) continue;
       if (this.standNear(x, z)) continue;
-      const k = vnoise(x * 0.008 + 7, z * 0.008) > 0.55 ? 2 : (r() * 2) | 0, key = `${k}:${Math.floor(x / 260)}:${Math.floor(z / 260)}`, sc = (k === 2 ? 8.5 : 8) + r() * 5;
+      const k = vnoise(x * 0.008 + 7, z * 0.008) > 1 - this.t.theme.conifers ? 2 : (r() * 2) | 0, key = `${k}:${Math.floor(x / 260)}:${Math.floor(z / 260)}`, sc = (k === 2 ? 8.5 : 8) + r() * 5;
       if (!cells.has(key)) cells.set(key, []); cells.get(key).push([new THREE.Matrix4().compose(new THREE.Vector3(x, h - 0.3, z), Q.setFromAxisAngle(up, r() * 6.28).clone(), new THREE.Vector3(sc, sc * (0.9 + r() * 0.3), sc)), 0.72 + r() * 0.4]); made++;
     }
     const C = new THREE.Color(); for (const [key, list] of cells) { const m = new THREE.InstancedMesh(geo, kinds[+key[0]], list.length); list.forEach(([mm, s], i) => { m.setMatrixAt(i, mm); m.setColorAt(i, C.setRGB(s, s, s * 0.95)); }); m.castShadow = q === 'high'; m.computeBoundingSphere(); this.group.add(m); }

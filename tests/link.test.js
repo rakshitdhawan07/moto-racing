@@ -34,3 +34,9 @@ test('names are trimmed to something safe to show', () => {
 test('a challenge replaces the rival only on its own kind of lap', () => {
   const q = new Ghosts(track); q.challenge = decodeLap(code, track); assert.equal(q.rival, null); q.laps = 1; assert.equal(q.rival, q.challenge.lap); assert.ok(q.dared);
 });
+test('a lap on the other circuit has its own links', () => {
+  const k = new Track('kestrel'), r = new Race(k, { laps: 2, opponents: 0, playerAI: true }), q = new Ghosts(k); while (!r.player.finished && r.time < 300) { r.step(); q.step(r); }
+  const lap = q.best.flying, c = encodeLap(lap, 'flying', 'Asha', k), d = decodeLap(c, k), a = {}, b = {}; let off = 0;
+  for (let t = 0; t < lap.time; t += 0.1) { lap.pose(t, a); d.lap.pose(t, b); off = Math.max(off, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)); } assert.ok(off < 0.4, `off ${off} m`);
+  assert.equal(decodeLap(c, track), null); assert.equal(decodeLap(code, k), null);
+});

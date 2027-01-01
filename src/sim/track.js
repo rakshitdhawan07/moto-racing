@@ -8,15 +8,25 @@ export const HALF_WIDTH = 6.5;
 export const KERB_WIDTH = 1.3;
 export const G = 9.81;
 
-// x, z, elevation
-const POINTS = [
+// Every circuit starts at (0, 0) heading +x, with a flat straight along z = 0 from about x = -260 to 260: the pits,
+// main grandstands and start gantry stand there. The rest may go anywhere on the +z side. Points are x, z, elevation.
+export const CIRCUITS = {
+  meridian: { name: 'Meridian Raceway', theme: { dry: 0, conifers: 0.45, hills: 1 }, points: [
   [0, 0, 0], [140, 0, 0], [280, 0, 0.5], [410, 4, 2], [510, 40, 4], [560, 130, 6], [520, 220, 8],
   [420, 262, 10], [335, 315, 13], [335, 410, 17], [420, 470, 21], [500, 540, 24], [505, 640, 25],
   [420, 705, 23], [310, 680, 19], [225, 600, 15], [130, 545, 13], [25, 565, 15], [-65, 640, 18],
   [-180, 685, 19], [-290, 640, 16], [-325, 535, 12], [-275, 440, 9], [-165, 395, 8], [-90, 320, 8],
   [-125, 225, 7], [-235, 200, 5], [-360, 225, 4], [-480, 215, 3], [-560, 150, 1.5], [-550, 55, 0.5],
   [-460, 6, 0], [-320, 0, 0], [-160, 0, 0],
-];
+  ] },
+  kestrel: { name: 'Kestrel Hill', theme: { dry: 1, conifers: 0.8, hills: 1.7 }, points: [
+  [0, 0, 0], [120, 0, 0], [240, 0, 0.5], [345, 3, 2], [415, 38, 5], [418, 100, 8], [355, 132, 11],
+  [250, 124, 14], [140, 114, 18], [55, 130, 22], [25, 185, 25], [62, 240, 28], [160, 250, 31], [275, 240, 35],
+  [375, 250, 39], [432, 305, 42], [405, 375, 45], [315, 398, 48], [210, 380, 52], [110, 385, 56], [20, 430, 59],
+  [-70, 470, 60], [-155, 440, 55], [-180, 355, 46], [-240, 295, 38], [-330, 300, 31], [-400, 262, 24], [-398, 185, 15],
+  [-440, 125, 7], [-478, 70, 2.5], [-455, 18, 0.5], [-380, 0, 0], [-280, 0, 0], [-140, 0, 0],
+  ] },
+};
 
 const mod = (i, n) => ((i % n) + n) % n;
 
@@ -59,8 +69,9 @@ export function smoothLoop(arr, radius, passes = 2) {
 }
 
 export class Track {
-  constructor() {
-    const raw = [], P = POINTS, m = P.length;
+  constructor(id = 'meridian') {
+    const C = CIRCUITS[id]; this.id = id; this.name = C.name; this.theme = C.theme;
+    const raw = [], P = C.points, m = P.length;
     for (let i = 0; i < m; i++) {
       for (let k = 0; k < 40; k++) {
         const q = [0, 1, 2].map((c) => catmull(P[mod(i - 1, m)][c], P[i][c], P[(i + 1) % m][c], P[(i + 2) % m][c], k / 40));

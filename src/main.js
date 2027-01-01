@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Track, wrapAngle } from './sim/track.js';
+import { Track, CIRCUITS, wrapAngle } from './sim/track.js';
 import { Race, DT } from './sim/race.js';
 import { Ghosts } from './sim/ghost.js';
 import { encodeLap, decodeLap, cleanName } from './sim/link.js';
@@ -13,16 +13,26 @@ import { TOUCH, TouchControls, fullTilt } from './touch.js';
 import { Hud, fmt, ord } from './hud.js';
 
 const $ = (id) => document.getElementById(id), form = $('opts');
+for (const [id, c] of Object.entries(CIRCUITS)) form.track.add(new Option(c.name, id));
 LIVERIES.forEach((l, i) => form.livery.add(new Option(l[2], i)));
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('apex.' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('apex.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
 if (TOUCH) { form.quality.value = 'low'; form.opponents.value = '5'; form.assists.value = 'beginner'; form.level.value = 'easy'; form.gears.options[1].text = 'Manual (+ and − buttons)'; } // gentler defaults for phones
-for (const [k, v] of Object.entries(store.get('opts', {}))) if (form[k]) form[k].value = v;
+for (const [k, v] of Object.entries(store.get('opts', {}))) if (form[k] && (form[k].tagName !== 'SELECT' || [...form[k].options].some((x) => x.value === String(v)))) form[k].value = v;
 if (TOUCH) for (const s of form.querySelectorAll('select')) { // iPhones ignore text alignment in a select, so show the value ourselves and lay the real one invisibly over the row
-  const v = document.createElement('span'), sync = () => { v.textContent = s.selectedOptions[0]?.text ?? ''; }; v.className = 'val'; v.ariaHidden = 'true'; s.before(v); s.addEventListener('change', sync); sync();
+  const v = document.createElement('span'), sync = () => { v.textContent = s.selectedOptions[0]?.text ?? ''; }; v.className = 'val'; v.ariaHidden = 'true'; s.before(v); s.addEventListener('change', sync); s.addEventListener('sync', sync); sync();
 }
 const opts = () => Object.fromEntries(new FormData(form));
 
-const track = new Track(), renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance', stencil: false });
+const pickTrack = (id) => { form.track.value = id; form.track.dispatchEvent(new Event('sync')); }; // also updates the value drawn on phones
+const tracks = {}, getTrack = (id) => (tracks[id] ??= new Track(id));
+// A challenge link only fits the circuit it was ridden on, so the link decides which one to load.
+let dare = null, badLink = false;
+if (location.hash.startsWith('#c=')) {
+  for (const id of Object.keys(CIRCUITS)) { const c = decodeLap(location.hash.slice(3), getTrack(id)); if (c) { dare = { ...c, track: id }; pickTrack(id); break; } }
+  badLink = !dare;
+}
+let track = getTrack(form.track.value);
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance', stencil: false });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, 1, 0.12, 5000);
@@ -59,7 +69,10 @@ function adapt(ms) {
 }
 
 // --- ghost lap (time trial only) ---
-const ghosts = new Ghosts(track, { load: (k) => store.get('ghost.' + k, null), save: (k, v) => store.set('ghost.' + k, v) }), ghostPose = {};
+// Each circuit keeps its own records. Meridian came first, so its entries have no prefix.
+const saveKey = (k) => (track.id === 'meridian' ? '' : track.id + '.') + k, ghostPose = {};
+const trackGhosts = () => { const key = saveKey('ghost.'), g = new Ghosts(track, { load: (k) => store.get(key + k, null), save: (k, v) => store.set(key + k, v) }); g.challenge = dare?.track === track.id ? dare : null; return g; };
+let ghosts = trackGhosts();
 let trial = false; ghostBike.group.visible = false;
 
 // --- state --------------------------------------------------------------------------
@@ -73,12 +86,16 @@ function setRace(o, attract) {
   cam.ready = false; if (attract) { race.countdown = 0.01; for (let i = 0; i < 120 * 12; i++) race.step(); }
   for (const e of race.entries) interpolate(e.bike, S[e.slot], 1); // the camera may run before the first frame
 }
+function rebuild() { scene.remove(world.group); world.dispose(); world = new World(scene, track, quality); applyQuality(); }
+function useTrack(id) { // swaps the circuit everywhere; the caller then starts a race or the menu demo on it
+  pickTrack(id); if (id === track.id) return; track = getTrack(id); cam.tv = null; hud.setTrack(track); ghosts = trackGhosts(); rebuild();
+}
 const attract = () => setRace({ laps: 99, opponents: 7, level: 'medium', playerAI: true }, true);
 async function startRace(kind = trial) {
   trial = kind;
   audio.start(); const o = opts(), note = touch ? await touch.begin(o) : ''; if (touch) $('psens').value = o.sens;
   store.set('opts', o);
-  if (o.quality !== quality) { quality = o.quality; scene.remove(world.group); world.dispose(); world = new World(scene, track, quality); applyQuality(); }
+  if (o.quality !== quality) { quality = o.quality; rebuild(); }
   setRace({ laps: trial ? Infinity : +o.laps, opponents: trial ? 0 : +o.opponents, level: o.level, assists: o.assists, autoGears: o.gears === 'auto' });
   ghosts.begin(); world.guide.visible = o.line === 'on'; show('race'); document.activeElement?.blur();
   updateCamera(0.016, 1); await renderer.compileAsync(scene, camera); last = performance.now();
@@ -87,24 +104,25 @@ async function startRace(kind = trial) {
 function show(m) { mode = m; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('results').hidden = m !== 'results'; $('share').hidden = true; $('invite').hidden = !trial || !myLap(); $('hud').hidden = m === 'menu' || m === 'results'; if (touch) { touch.release(); touch.awake(m === 'race'); } }
 function toMenu() { attract(); world.guide.visible = false; show('menu'); showDare(); }
 form.addEventListener('submit', (e) => { e.preventDefault(); startRace(e.submitter?.id === 'tt'); });
+form.track.addEventListener('change', () => { useTrack(form.track.value); attract(); world.guide.visible = false; $('tt').textContent = ghosts.challenge ? `Beat ${rivalName()}` : 'Time trial'; });
 form.livery.addEventListener('change', () => { const i = race.player.slot; colors[i] = LIVERIES[+form.livery.value]; fleet.setLivery(i, colors[i][0], colors[i][1]); });
 $('resume').onclick = () => { if (touch) { audio.start(); touch.fullscreen(); touch.tilt.centre(); } show('race'); }; $('restart').onclick = $('again').onclick = () => startRace(); $('quit').onclick = $('tomenu').onclick = toMenu;
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race') show('pause'); });
 const soundLabel = () => { $('sound').textContent = audio.muted ? 'Sound: off' : 'Sound: on'; };
 if (touch) audio.muted = store.get('muted', false); soundLabel(); $('sound').onclick = () => { audio.muted = !audio.muted; store.set('muted', audio.muted); soundLabel(); };
 // --- challenge links: the whole ghost travels in the part of the address after #, which browsers never send to a server ---
-const myLap = () => (ghosts.best.flying ? 'flying' : ghosts.best.standing ? 'standing' : null), rivalName = () => ghosts.challenge?.name || 'Your friend';
+const myLap = () => (ghosts.best.flying ? 'flying' : ghosts.best.standing ? 'standing' : null), rivalName = (first) => dare?.name || (first ? 'Your friend' : 'your friend');
 function showDare(bad) {
-  const c = ghosts.challenge, on = !!(c || bad); $('dare').hidden = !on; form.hidden = on; $('tt').textContent = c ? `Beat ${rivalName()}` : 'Time trial'; $('accept').hidden = $('dareOpts').hidden = !c; $('decline').textContent = c ? 'No thanks' : 'OK';
-  if (c) { $('dareT').textContent = `${rivalName()} challenges you`; $('dareP').textContent = `Beat ${fmt(c.lap.time)}${c.kind === 'flying' ? '. Lap 1 is your warm-up, then their ghost joins you on lap 2.' : ' from a standing start.'}`; }
+  const c = dare, on = !!(c || bad); $('dare').hidden = !on; form.hidden = on; $('tt').textContent = c ? `Beat ${rivalName()}` : 'Time trial'; $('accept').hidden = $('dareOpts').hidden = !c; $('decline').textContent = c ? 'No thanks' : 'OK';
+  if (c) { $('dareT').textContent = `${rivalName(true)} challenges you`; $('dareP').textContent = `Beat ${fmt(c.lap.time)} at ${CIRCUITS[c.track].name}${c.kind === 'flying' ? '. Lap 1 is your warm-up, then their ghost joins you on lap 2.' : ' from a standing start.'}`; }
   else if (bad) { $('dareT').textContent = 'This link does not work'; $('dareP').textContent = 'It may have been cut off when it was copied, or made for an older version of the track. Ask for a new one.'; }
 }
-if (location.hash.startsWith('#c=')) { ghosts.challenge = decodeLap(location.hash.slice(3), track); showDare(!ghosts.challenge); }
+if (dare || badLink) showDare(badLink);
 addEventListener('hashchange', () => { if (location.hash.startsWith('#c=')) location.reload(); });
-$('accept').onclick = () => startRace(true);
+$('accept').onclick = () => { useTrack(dare.track); startRace(true); };
 $('dareOpts').onclick = () => { $('dare').hidden = true; form.hidden = false; };
-$('decline').onclick = () => { ghosts.challenge = null; history.replaceState(null, '', location.pathname + location.search); showDare(); };
-const shareText = () => `I did ${fmt(ghosts.best[myLap()].time)} on Apex 1000. Can you beat my ghost?`;
+$('decline').onclick = () => { dare = ghosts.challenge = null; history.replaceState(null, '', location.pathname + location.search); showDare(); };
+const shareText = () => `I did ${fmt(ghosts.best[myLap()].time)} at ${track.name} on Apex 1000. Can you beat my ghost?`;
 function shareLink() {
   const name = cleanName($('myName').value), kind = myLap(), code = encodeLap(ghosts.best[kind], kind, name, track); store.set('name', name);
   if (!code) $('shareMsg').textContent = 'This lap is too long to send. Set one under 5 minutes first.';
@@ -192,13 +210,13 @@ function ghostLap() { // poses the ghost and returns what the display needs
   if (!trial || mode === 'menu') { ghostBike.group.visible = false; return null; }
   const e = race.player, lap = ghosts.rival, t = race.time - e.lapStart, on = !!lap && race.phase === 'race' && t > 0.25 && t < lap.time; ghostBike.group.visible = on;
   if (on) { lap.pose(t - DT + acc, ghostPose); /* bikes are drawn between the last two steps */ ghostBike.pose(0, ghostPose, false); ghostBike.flush(); }
-  return { title: ghosts.dared ? `${rivalName()}’s lap to beat` : 'Best lap to beat', none: ghosts.challenge && !ghosts.dared ? 'Starts lap 2' : 'None yet', rival: lap?.time, gap: lap && race.phase === 'race' && t > 1 ? t - lap.timeAt(e.progress - ghosts.laps * track.length) : null, ghost: on ? ghostPose : null };
+  return { title: ghosts.dared ? `${rivalName(true)}’s lap to beat` : 'Best lap to beat', none: ghosts.challenge && !ghosts.dared ? 'Starts lap 2' : 'None yet', rival: lap?.time, gap: lap && race.phase === 'race' && t > 1 ? t - lap.timeAt(e.progress - ghosts.laps * track.length) : null, ghost: on ? ghostPose : null };
 }
 function events() {
   for (const ev of race.events.splice(0)) {
     if (mode !== 'race') continue;
     if (ev.type === 'go') { hud.message('GO', '', 1.1); audio.beep(1040, 0.5, 0.2); }
-    if (ev.type === 'lap' && ev.entry.isPlayer) { const rec = store.get('record', Infinity) ?? Infinity; if (ev.time < rec) store.set('record', ev.time); const left = race.laps - ev.entry.laps.length; hud.message(fmt(ev.time), left === 0 ? 'Chequered flag' : ev.time < rec ? 'New track record' : left === 1 ? 'Final lap' : ev.pb ? 'Personal best' : '', 3); }
+    if (ev.type === 'lap' && ev.entry.isPlayer) { const rec = store.get(saveKey('record'), Infinity) ?? Infinity; if (ev.time < rec) store.set(saveKey('record'), ev.time); const left = race.laps - ev.entry.laps.length; hud.message(fmt(ev.time), left === 0 ? 'Chequered flag' : ev.time < rec ? 'New track record' : left === 1 ? 'Final lap' : ev.pb ? 'Personal best' : '', 3); }
   }
 }
 
@@ -232,4 +250,4 @@ function frame(now) {
 }
 attract(); world.guide.visible = false; show('menu');
 renderer.compileAsync(scene, camera).then(() => { $('go').disabled = $('tt').disabled = $('accept').disabled = false; $('go').textContent = 'Start race'; last = performance.now(); requestAnimationFrame(frame); });
-if (import.meta.env.DEV) window.__g = { get race() { return race; }, get mode() { return mode; }, renderer, res, stats, camera, scene, input, get world() { return world; }, set cam(v) { camMode = v; }, S, fleet, audio, ghosts, ghostBike, step(n) { for (let i = 0; i < n; i++) { race.step(); if (trial) lapDone(ghosts.step(race)); } } };
+if (import.meta.env.DEV) window.__g = { get track() { return track; }, get race() { return race; }, get mode() { return mode; }, renderer, res, stats, camera, scene, input, get world() { return world; }, set cam(v) { camMode = v; }, S, fleet, audio, get ghosts() { return ghosts; }, ghostBike, step(n) { for (let i = 0; i < n; i++) { race.step(); if (trial) lapDone(ghosts.step(race)); } } };

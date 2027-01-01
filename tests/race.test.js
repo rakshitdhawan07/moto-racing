@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Track } from '../src/sim/track.js';
+import { Track, CIRCUITS } from '../src/sim/track.js';
 import { Race } from '../src/sim/race.js';
-const t = new Track();
-for (const level of ['easy', 'medium', 'hard']) test(`12 NPCs race 2 laps: ${level}`, () => {
-  const r = new Race(t, { laps: 2, opponents: 11, level, playerAI: true });
+for (const id of Object.keys(CIRCUITS)) for (const level of ['easy', 'medium', 'hard']) test(`${id}: 12 NPCs race 2 laps: ${level}`, () => {
+  const t = new Track(id), r = new Race(t, { laps: 2, opponents: 11, level, playerAI: true });
   let steps = 0, passes = 0, last = ''; const t0 = performance.now(), where = [];
   while (!r.entries.every((e) => e.finished) && steps < 120 * 330) {
     r.step(); steps++;
