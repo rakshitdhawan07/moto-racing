@@ -4,6 +4,8 @@
 
 A single-player superbike racing game that runs in the browser. Race up to 11 NPC riders around a 3.95 km circuit, with handling driven by a purpose-built motorcycle physics model.
 
+**[Play it in your browser](https://rakshitdhawan07.github.io/moto-racing/)**
+
 Built with [Three.js](https://threejs.org) and [Vite](https://vite.dev). Bikes, scenery, textures and sound are all generated in code, so there are no asset files to download.
 
 ## Run it
