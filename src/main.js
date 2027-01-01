@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Track, wrapAngle } from './sim/track.js';
 import { Race, DT } from './sim/race.js';
 import { Ghosts } from './sim/ghost.js';
+import { encodeLap, decodeLap, cleanName } from './sim/link.js';
 import { World } from './view/world.js';
 import { Fleet, LIVERIES } from './view/fleet.js';
 import { Effects } from './view/effects.js';
@@ -83,14 +84,40 @@ async function startRace(kind = trial) {
   updateCamera(0.016, 1); await renderer.compileAsync(scene, camera); last = performance.now();
   if (note) hud.message('Touch steering', `${note}: drag your left thumb to steer`, 4);
 }
-function show(m) { mode = m; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('results').hidden = m !== 'results'; $('hud').hidden = m === 'menu' || m === 'results'; if (touch) { touch.release(); touch.awake(m === 'race'); } }
-function toMenu() { attract(); world.guide.visible = false; show('menu'); }
+function show(m) { mode = m; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('results').hidden = m !== 'results'; $('share').hidden = true; $('invite').hidden = !trial || !myLap(); $('hud').hidden = m === 'menu' || m === 'results'; if (touch) { touch.release(); touch.awake(m === 'race'); } }
+function toMenu() { attract(); world.guide.visible = false; show('menu'); showDare(); }
 form.addEventListener('submit', (e) => { e.preventDefault(); startRace(e.submitter?.id === 'tt'); });
 form.livery.addEventListener('change', () => { const i = race.player.slot; colors[i] = LIVERIES[+form.livery.value]; fleet.setLivery(i, colors[i][0], colors[i][1]); });
 $('resume').onclick = () => { if (touch) { audio.start(); touch.fullscreen(); touch.tilt.centre(); } show('race'); }; $('restart').onclick = $('again').onclick = () => startRace(); $('quit').onclick = $('tomenu').onclick = toMenu;
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race') show('pause'); });
 const soundLabel = () => { $('sound').textContent = audio.muted ? 'Sound: off' : 'Sound: on'; };
 if (touch) audio.muted = store.get('muted', false); soundLabel(); $('sound').onclick = () => { audio.muted = !audio.muted; store.set('muted', audio.muted); soundLabel(); };
+// --- challenge links: the whole ghost travels in the part of the address after #, which browsers never send to a server ---
+const myLap = () => (ghosts.best.flying ? 'flying' : ghosts.best.standing ? 'standing' : null), rivalName = () => ghosts.challenge?.name || 'Your friend';
+function showDare(bad) {
+  const c = ghosts.challenge, on = !!(c || bad); $('dare').hidden = !on; form.hidden = on; $('tt').textContent = c ? `Beat ${rivalName()}` : 'Time trial'; $('accept').hidden = $('dareOpts').hidden = !c; $('decline').textContent = c ? 'No thanks' : 'OK';
+  if (c) { $('dareT').textContent = `${rivalName()} challenges you`; $('dareP').textContent = `Beat ${fmt(c.lap.time)}${c.kind === 'flying' ? '. Lap 1 is your warm-up, then their ghost joins you on lap 2.' : ' from a standing start.'}`; }
+  else if (bad) { $('dareT').textContent = 'This link does not work'; $('dareP').textContent = 'It may have been cut off when it was copied, or made for an older version of the track. Ask for a new one.'; }
+}
+if (location.hash.startsWith('#c=')) { ghosts.challenge = decodeLap(location.hash.slice(3), track); showDare(!ghosts.challenge); }
+addEventListener('hashchange', () => { if (location.hash.startsWith('#c=')) location.reload(); });
+$('accept').onclick = () => startRace(true);
+$('dareOpts').onclick = () => { $('dare').hidden = true; form.hidden = false; };
+$('decline').onclick = () => { ghosts.challenge = null; history.replaceState(null, '', location.pathname + location.search); showDare(); };
+const shareText = () => `I did ${fmt(ghosts.best[myLap()].time)} on Apex 1000. Can you beat my ghost?`;
+function shareLink() {
+  const name = cleanName($('myName').value), kind = myLap(), code = encodeLap(ghosts.best[kind], kind, name, track); store.set('name', name);
+  if (!code) $('shareMsg').textContent = 'This lap is too long to send. Set one under 5 minutes first.';
+  return code && `${location.origin}${location.pathname}#c=${code}`;
+}
+$('myName').value = store.get('name', ''); $('myName').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); }); // typing must not reach the game's keys
+$('invite').onclick = () => { const k = myLap(); $('shareP').textContent = `Your ${k === 'flying' ? 'best lap' : 'best lap from a standing start'}, ${fmt(ghosts.best[k].time)}, is saved inside the link. Whoever opens it races your ghost.`; $('shareMsg').textContent = ''; $('shareUrl').hidden = true; $('send').hidden = !navigator.share; $('share').hidden = false; };
+$('shareX').onclick = () => { $('share').hidden = true; };
+$('send').onclick = async () => { const url = shareLink(); if (!url) return; try { await navigator.share({ text: shareText(), url }); $('shareMsg').textContent = 'Sent. Good luck!'; } catch (e) { if (e.name !== 'AbortError') $('copy').click(); } };
+$('copy').onclick = async () => {
+  const url = shareLink(); if (!url) return;
+  try { await navigator.clipboard.writeText(`${shareText()} ${url}`); $('shareMsg').textContent = 'Link copied. Paste it into any chat.'; } catch { $('shareUrl').hidden = false; $('shareUrl').value = url; $('shareUrl').select(); $('shareMsg').textContent = 'Copy this link:'; }
+};
 const sideways = () => !touch || innerWidth >= innerHeight;
 if (touch) {
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && mode === 'race') show('pause'); });
@@ -158,13 +185,14 @@ function keys() {
 }
 function lapDone(d) { // runs after the race's own lap message, so it can add to it
   if (!d) return; events();
+  if (d.dare !== null) { hud.message(fmt(d.time), d.dare < 0 ? `You beat ${rivalName()} by ${(-d.dare).toFixed(3)}!` : `${d.dare.toFixed(3)} behind ${rivalName()}`, 4); return; }
   hud.message(fmt(d.time), d.gap === null ? 'Your ghost is set. Beat it!' : d.saved ? `Faster by ${(-d.gap).toFixed(3)}. New ghost saved` : `${d.gap.toFixed(3)} slower than your ghost`, 3.5);
 }
 function ghostLap() { // poses the ghost and returns what the display needs
   if (!trial || mode === 'menu') { ghostBike.group.visible = false; return null; }
   const e = race.player, lap = ghosts.rival, t = race.time - e.lapStart, on = !!lap && race.phase === 'race' && t > 0.25 && t < lap.time; ghostBike.group.visible = on;
   if (on) { lap.pose(t - DT + acc, ghostPose); /* bikes are drawn between the last two steps */ ghostBike.pose(0, ghostPose, false); ghostBike.flush(); }
-  return { rival: lap?.time, gap: lap && race.phase === 'race' && t > 1 ? t - lap.timeAt(e.progress - ghosts.laps * track.length) : null, ghost: on ? ghostPose : null };
+  return { title: ghosts.dared ? `${rivalName()}’s lap to beat` : 'Best lap to beat', none: ghosts.challenge && !ghosts.dared ? 'Starts lap 2' : 'None yet', rival: lap?.time, gap: lap && race.phase === 'race' && t > 1 ? t - lap.timeAt(e.progress - ghosts.laps * track.length) : null, ghost: on ? ghostPose : null };
 }
 function events() {
   for (const ev of race.events.splice(0)) {
@@ -203,5 +231,5 @@ function frame(now) {
   frames++; if (now - fpsT > 500) { hud.text('fps', `${Math.round((frames * 1000) / (now - fpsT))} fps`); fpsT = now; frames = 0; }
 }
 attract(); world.guide.visible = false; show('menu');
-renderer.compileAsync(scene, camera).then(() => { $('go').disabled = $('tt').disabled = false; $('go').textContent = 'Start race'; last = performance.now(); requestAnimationFrame(frame); });
+renderer.compileAsync(scene, camera).then(() => { $('go').disabled = $('tt').disabled = $('accept').disabled = false; $('go').textContent = 'Start race'; last = performance.now(); requestAnimationFrame(frame); });
 if (import.meta.env.DEV) window.__g = { get race() { return race; }, get mode() { return mode; }, renderer, res, stats, camera, scene, input, get world() { return world; }, set cam(v) { camMode = v; }, S, fleet, audio, ghosts, ghostBike, step(n) { for (let i = 0; i < n; i++) { race.step(); if (trial) lapDone(ghosts.step(race)); } } };

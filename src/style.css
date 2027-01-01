@@ -56,3 +56,6 @@ body.touch table{font-size:16px}body.touch td,body.touch th{padding-top:3px;padd
 #hud.trial .posbox,#hud.trial #tower{display:none}#hud.trial #trial{display:block}
 #delta{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:44px;font-weight:700;line-height:1;padding:4px 16px;background:rgba(11,13,16,.62);color:#ff6a5e}#delta.up{color:#4be08a}#delta:empty{display:none}
 body.touch #hud.trial #msgbox{top:36%}body.touch #delta{top:84px;left:calc(50% - 32px);font-size:24px;padding:3px 10px}
+/* challenge links */
+#share{background:#0b0d10}#dare p,#share p{font-size:18px;line-height:1.35;margin-bottom:6px}#dareT{overflow-wrap:anywhere}.name{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:18px;margin-top:10px}
+#myName,#shareUrl{font:inherit;font-size:18px;color:inherit;background:rgba(255,255,255,.1);border:0;border-bottom:2px solid rgba(255,255,255,.4);padding:8px 10px;width:220px;-webkit-user-select:text;user-select:text}#shareUrl{width:100%;height:60px}#shareMsg{margin-top:12px;min-height:1.4em}

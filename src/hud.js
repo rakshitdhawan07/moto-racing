@@ -27,7 +27,7 @@ export class Hud {
     this.text('pos', String(e.pos)); this.text('tot', `/${race.entries.length}`); this.text('lap', trial ? String(e.lap) : `${Math.min(e.lap, race.laps)}/${race.laps}`);
     this.text('cur', fmt(race.phase === 'grid' ? 0 : race.time - e.lapStart)); this.text('best', fmt(e.best)); this.text('last', fmt(e.laps.at(-1)));
     if (trial) {
-      const g = trial.gap, n = e.laps.length; this.text('rival', trial.rival ? fmt(trial.rival) : 'None yet'); this.text('laps', e.laps.slice(-4).map((t, i) => `${Math.max(0, n - 4) + i + 1}   ${fmt(t)}`).join('\n'));
+      const g = trial.gap, n = e.laps.length; this.text('who', trial.title); this.text('rival', trial.rival ? fmt(trial.rival) : trial.none); this.text('laps', e.laps.slice(-4).map((t, i) => `${Math.max(0, n - 4) + i + 1}   ${fmt(t)}`).join('\n'));
       this.text('delta', g === null ? '' : `${g < 0 ? '−' : '+'}${Math.abs(g).toFixed(2)}`); this.cls('delta', 'up', g !== null && g < 0);
     } else { this.text('delta', ''); if (F % 15 === 0) this.#tower(race, colors); }
     const g = this.mg; g.clearRect(0, 0, 380, 270); g.drawImage(this.bg, 0, 0);

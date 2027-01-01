@@ -10,7 +10,7 @@
 <body>
 <canvas id="gl"></canvas><div id="vig"></div>
 <div id="hud" hidden>
-  <div id="tl"><div class="posbox"><span id="pos">1</span><span id="tot">/8</span></div><div id="tower"></div><div id="trial"><div>BEST LAP TO BEAT<b id="rival"></b></div><div id="laps"></div></div></div>
+  <div id="tl"><div class="posbox"><span id="pos">1</span><span id="tot">/8</span></div><div id="tower"></div><div id="trial"><div><span id="who">Best lap to beat</span><b id="rival"></b></div><div id="laps"></div></div></div>
   <div id="tr"><div class="row"><label>LAP</label><b id="lap">1/3</b></div><div class="row big"><b id="cur">0:00.000</b></div><div class="row"><label>LAST</label><b id="last"></b></div><div class="row"><label>BEST</label><b id="best"></b></div><canvas id="map"></canvas></div>
   <div id="br"><canvas id="tach" width="440" height="46"></canvas><div class="dash"><span id="gear">N</span><span id="speed">0</span><small>km/h</small><span class="lean"><b id="lean">0°</b><small>lean</small></span></div><div class="lights"><i id="tc">TC</i><i id="abs">ABS</i><i id="draft">SLIPSTREAM</i></div></div>
   <div id="delta"></div>
@@ -28,6 +28,7 @@
 <div id="menu" class="screen">
   <div class="panel">
     <h1>APEX<em>1000</em></h1>
+    <div id="dare" hidden><h2 id="dareT"></h2><p id="dareP"></p><button id="accept" type="button" disabled>Accept challenge</button><button id="dareOpts" type="button" class="alt">Change settings first</button><button id="decline" type="button" class="alt">No thanks</button></div>
     <form id="opts">
       <label>Laps<select name="laps"><option>1</option><option selected>3</option><option>5</option><option>10</option></select></label>
       <label>Opponents<select name="opponents"><option>3</option><option>5</option><option selected>7</option><option>11</option></select></label>
@@ -45,7 +46,8 @@
   <div class="keys"><span><kbd>↑</kbd> throttle</span><span><kbd>↓</kbd> brake</span><span><kbd>←</kbd><kbd>→</kbd> lean</span><span><kbd>Space</kbd> rear brake</span><span><kbd>C</kbd> camera</span><span><kbd>V</kbd> look back</span><span><kbd>R</kbd> reset</span><span><kbd>M</kbd> mute</span><span><kbd>Esc</kbd> pause</span><span>WASD and gamepads work too</span></div>
   <div class="tips t">Hold the phone sideways. Slide up the pedals for more gas or brake. How you hold it when the lights go out counts as straight ahead.</div>
 </div>
-<div id="pause" class="screen" hidden><div class="panel"><h2>Paused</h2><label class="t sens">Tilt sensitivity<input id="psens" type="range" min="1" max="10" value="5"></label><p class="t">Hold the phone level when you tap Resume: that sets straight ahead.</p><button id="resume">Resume</button><button id="restart" class="alt">Restart race</button><button id="sound" type="button" class="alt t">Sound: on</button><button id="quit" class="alt">Quit to menu</button></div></div>
+<div id="pause" class="screen" hidden><div class="panel"><h2>Paused</h2><label class="t sens">Tilt sensitivity<input id="psens" type="range" min="1" max="10" value="5"></label><p class="t">Hold the phone level when you tap Resume: that sets straight ahead.</p><button id="resume">Resume</button><button id="restart" class="alt">Restart race</button><button id="invite" type="button" class="alt" hidden>Challenge a friend</button><button id="sound" type="button" class="alt t">Sound: on</button><button id="quit" class="alt">Quit to menu</button></div></div>
+<div id="share" class="screen" hidden><div class="panel"><h2>Challenge a friend</h2><p id="shareP"></p><label class="name">Your name (optional)<input id="myName" maxlength="16" autocomplete="off" spellcheck="false"></label><button id="send" type="button">Share link</button><button id="copy" type="button" class="alt">Copy link</button><button id="shareX" type="button" class="alt">Back</button><p id="shareMsg" role="status"></p><textarea id="shareUrl" readonly hidden aria-label="Challenge link"></textarea></div></div>
 <div id="results" class="screen" hidden><div class="panel wide"><h2 id="rtitle"></h2><table><thead><tr><th></th><th>Rider</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="rows"></tbody></table><button id="again">Race again</button><button id="tomenu" class="alt">Menu</button></div></div>
 <div id="rotate" hidden><b>Turn your phone sideways</b><span>The race is waiting for you</span></div>
 <script type="module" src="/src/main.js"></script>

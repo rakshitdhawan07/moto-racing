@@ -3,10 +3,10 @@
 import { wrapAngle } from './track.js';
 import { DT } from './race.js';
 
-const EVERY = 8, STEP = EVERY * DT, MAX = 60 * 8 / STEP; // 15 samples a second; laps over 8 minutes are not kept
+export const EVERY = 8, STEP = EVERY * DT, MAX = 60 * 8 / STEP; // 15 samples a second; laps over 8 minutes are not kept
 // field, units per stored integer
-const F = [['x', 0.01], ['y', 0.01], ['z', 0.01], ['s', 0.01], ['psi', 1e-4], ['lean', 1e-3], ['pitch', 1e-3], ['slide', 1e-3], ['slope', 1e-3], ['hang', 0.01], ['tuck', 0.01], ['steer', 1e-3], ['brake', 0.01], ['down', 1]], W = F.length, S = 3, DOWN = W - 1;
-const signature = (track) => `${track.n}:${track.length.toFixed(1)}`;
+export const F = [['x', 0.01], ['y', 0.01], ['z', 0.01], ['s', 0.01], ['psi', 1e-4], ['lean', 1e-3], ['pitch', 1e-3], ['slide', 1e-3], ['slope', 1e-3], ['hang', 0.01], ['tuck', 0.01], ['steer', 1e-3], ['brake', 0.01], ['down', 1]], W = F.length, S = 3, DOWN = W - 1;
+export const signature = (track) => `${track.n}:${track.length.toFixed(1)}`;
 
 export class Lap {
   constructor(time, data) {
@@ -36,10 +36,11 @@ export function unpack(o, track) {
 }
 
 export class Ghosts {
-  constructor(track, { load = () => null, save = () => {} } = {}) { this.track = track; this.save = save; this.best = { standing: unpack(load('standing'), track), flying: unpack(load('flying'), track) }; this.begin(); }
+  constructor(track, { load = () => null, save = () => {} } = {}) { this.track = track; this.save = save; this.best = { standing: unpack(load('standing'), track), flying: unpack(load('flying'), track) }; this.challenge = null; this.begin(); }
   begin() { this.buf = []; this.k = 0; this.laps = 0; }
   kind() { return this.laps ? 'flying' : 'standing'; }
-  get rival() { return this.best[this.kind()]; }
+  get rival() { return this.dared ? this.challenge.lap : this.best[this.kind()]; }
+  get dared() { return this.challenge?.kind === this.kind(); } // racing a friend's ghost on this lap
   #sample(e) {
     const b = e.bike, l = b.loc, t = this.track, o = { s: e.progress - this.laps * t.length, steer: b.steerAngle, brake: b.crash ? 0 : b.brakeOut * Math.min(1, b.v / 20), down: b.crash ? 1 : 0, slope: Math.atan(t.at(t.slope, l.i, l.f) * Math.cos(b.psi - Math.atan2(t.tz[l.i], t.tx[l.i]))) };
     for (const [k, u] of F) this.buf.push(Math.round((o[k] ?? b[k]) / u));
@@ -49,8 +50,8 @@ export class Ghosts {
     if (race.phase === 'grid') return null;
     const e = race.player; let done = null;
     if (e.laps.length > this.laps) {
-      const time = e.laps.at(-1), kind = this.kind(), old = this.best[kind]; this.#sample(e);
-      done = { kind, time, gap: old ? time - old.time : null, saved: false };
+      const time = e.laps.at(-1), kind = this.kind(), old = this.best[kind], dare = this.dared ? time - this.challenge.lap.time : null; this.#sample(e);
+      done = { kind, time, gap: old ? time - old.time : null, saved: false, dare };
       if (this.buf.length / W <= MAX && (!old || time < old.time)) { const lap = (this.best[kind] = new Lap(time, Int32Array.from(this.buf))); this.save(kind, pack(lap, this.track)); done.saved = true; }
       this.buf = []; this.k = 0; this.laps = e.laps.length;
     }

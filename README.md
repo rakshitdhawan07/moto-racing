@@ -68,6 +68,7 @@ New to it? Set **Riding aids** to "Full + auto braking" and leave the racing lin
 - Three skill levels, three levels of riding aids, and automatic or manual gearbox.
 - Chase, close and first-person cameras.
 - Time trial with a ghost: ride alone against a see-through replay of your best lap, with a live gap in seconds.
+- Challenge links: pause a time trial and choose **Challenge a friend** to send your ghost. The whole lap is stored inside the link, so no server or account is involved.
 - Lap timing, live standings, minimap and a track record saved in the browser.
 
 ## Performance
@@ -81,7 +82,7 @@ If it still runs slowly, choose a lower **Graphics** setting in the menu.
 ## Code layout
 
 ```
-src/sim/     Track, bike physics, NPC riders, race rules, ghost laps (no rendering code)
+src/sim/     Track, bike physics, NPC riders, race rules, ghost laps, challenge links (no rendering code)
 src/view/    Sky, scenery, bikes and riders, particles, textures
 src/main.js  Game loop, cameras, menus, adaptive resolution
 src/audio.js, src/input.js, src/hud.js
