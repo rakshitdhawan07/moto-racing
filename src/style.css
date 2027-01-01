@@ -45,9 +45,14 @@ body.touch .screen{justify-content:safe center;padding:10px calc(20px + env(safe
 body.touch .panel{width:min(700px,100%);margin:0 auto}body.touch h1{font-size:40px;margin-bottom:4px}body.touch h2{font-size:34px;margin-bottom:6px}
 body.touch #opts{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}body.touch #opts label{font-size:16px;min-height:42px;padding:0}body.touch #opts label{position:relative}body.touch #opts select{position:absolute;inset:0;width:100%;height:100%;max-width:none;font-size:16px;opacity:0;-webkit-appearance:none;appearance:none}
 .val{display:flex;align-items:center;gap:10px;text-align:right}.val::after{content:"";width:7px;height:7px;margin:-4px 2px 0 0;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);opacity:.7}body.touch #opts label:focus-within{outline:2px solid #ffc21a}body.touch #opts label:active{background:rgba(255,255,255,.08)}
-body.touch #opts button{grid-column:1/-1;margin:10px 0 0;padding:11px}body.touch button{touch-action:manipulation}
+body.touch #opts button{margin:10px 0 0;padding:11px}body.touch button{touch-action:manipulation}
 input[type=range]{margin:0;width:140px;height:36px;accent-color:var(--red)}.sens{justify-content:space-between;align-items:center;max-width:380px;font-size:17px}.panel p{font-size:15px;opacity:.85}
 .tips{font-size:14px;width:min(700px,100%);margin:8px auto 0;opacity:.85}
 body.touch table{font-size:16px}body.touch td,body.touch th{padding-top:3px;padding-bottom:3px}
 #rotate{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:24px;background:#0b0d10;font-size:18px}#rotate b{font-size:32px}
 @media(orientation:portrait){body.touch #opts{grid-template-columns:1fr}}
+/* time trial */
+#trial{display:none;background:rgba(11,13,16,.78);padding:8px 14px;font-size:15px;min-width:190px}#trial b{display:block;font-size:30px;color:#7fe3ff}#laps{white-space:pre;font-size:18px;line-height:1.35}
+#hud.trial .posbox,#hud.trial #tower{display:none}#hud.trial #trial{display:block}
+#delta{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:44px;font-weight:700;line-height:1;padding:4px 16px;background:rgba(11,13,16,.62);color:#ff6a5e}#delta.up{color:#4be08a}#delta:empty{display:none}
+body.touch #hud.trial #msgbox{top:36%}body.touch #delta{top:84px;left:calc(50% - 32px);font-size:24px;padding:3px 10px}

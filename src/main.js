@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Track, wrapAngle } from './sim/track.js';
 import { Race, DT } from './sim/race.js';
+import { Ghosts } from './sim/ghost.js';
 import { World } from './view/world.js';
 import { Fleet, LIVERIES } from './view/fleet.js';
 import { Effects } from './view/effects.js';
@@ -30,7 +31,7 @@ const sun = new THREE.DirectionalLight('#fff0d8', 3.6); sun.castShadow = true; s
 const Q = { low: { shadow: 1024, area: 26, max: 0.9 }, medium: { shadow: 2048, area: 38, max: 1.25 }, high: { shadow: 3072, area: 60, max: 2 } };
 if (TOUCH) { Q.low.max = 1.5; Q.medium.max = 2; Q.high.max = 3; } // small, dense screens: these are still fewer pixels than a PC window
 let quality = opts().quality, world = new World(scene, track, quality);
-const fleet = new Fleet(scene), fx = new Effects(scene), hud = new Hud(track), input = new Input(), audio = new Audio();
+const fleet = new Fleet(scene), ghostBike = new Fleet(scene, 1, true), fx = new Effects(scene), hud = new Hud(track), input = new Input(), audio = new Audio();
 const touch = TOUCH ? (input.touch = new TouchControls((c) => input.pressed.push(c))) : null; hud.compact = TOUCH;
 
 // --- adaptive resolution: hold the display's frame rate by trading pixels --------
@@ -56,6 +57,10 @@ function adapt(ms) {
   }
 }
 
+// --- ghost lap (time trial only) ---
+const ghosts = new Ghosts(track, { load: (k) => store.get('ghost.' + k, null), save: (k, v) => store.set('ghost.' + k, v) }), ghostPose = {};
+let trial = false; ghostBike.group.visible = false;
+
 // --- state --------------------------------------------------------------------------
 let race, mode = 'menu', acc = 0, camMode = store.get('cam', 0), colors = [], attractT = 0, focus = 0, over = 0;
 const S = Array.from({ length: 12 }, () => ({}));
@@ -68,20 +73,21 @@ function setRace(o, attract) {
   for (const e of race.entries) interpolate(e.bike, S[e.slot], 1); // the camera may run before the first frame
 }
 const attract = () => setRace({ laps: 99, opponents: 7, level: 'medium', playerAI: true }, true);
-async function startRace() {
+async function startRace(kind = trial) {
+  trial = kind;
   audio.start(); const o = opts(), note = touch ? await touch.begin(o) : ''; if (touch) $('psens').value = o.sens;
   store.set('opts', o);
   if (o.quality !== quality) { quality = o.quality; scene.remove(world.group); world.dispose(); world = new World(scene, track, quality); applyQuality(); }
-  setRace({ laps: +o.laps, opponents: +o.opponents, level: o.level, assists: o.assists, autoGears: o.gears === 'auto' });
-  world.guide.visible = o.line === 'on'; show('race'); document.activeElement?.blur();
+  setRace({ laps: trial ? Infinity : +o.laps, opponents: trial ? 0 : +o.opponents, level: o.level, assists: o.assists, autoGears: o.gears === 'auto' });
+  ghosts.begin(); world.guide.visible = o.line === 'on'; show('race'); document.activeElement?.blur();
   updateCamera(0.016, 1); await renderer.compileAsync(scene, camera); last = performance.now();
   if (note) hud.message('Touch steering', `${note}: drag your left thumb to steer`, 4);
 }
 function show(m) { mode = m; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('results').hidden = m !== 'results'; $('hud').hidden = m === 'menu' || m === 'results'; if (touch) { touch.release(); touch.awake(m === 'race'); } }
 function toMenu() { attract(); world.guide.visible = false; show('menu'); }
-form.addEventListener('submit', (e) => { e.preventDefault(); startRace(); });
+form.addEventListener('submit', (e) => { e.preventDefault(); startRace(e.submitter?.id === 'tt'); });
 form.livery.addEventListener('change', () => { const i = race.player.slot; colors[i] = LIVERIES[+form.livery.value]; fleet.setLivery(i, colors[i][0], colors[i][1]); });
-$('resume').onclick = () => { if (touch) { audio.start(); touch.fullscreen(); touch.tilt.centre(); } show('race'); }; $('restart').onclick = $('again').onclick = startRace; $('quit').onclick = $('tomenu').onclick = toMenu;
+$('resume').onclick = () => { if (touch) { audio.start(); touch.fullscreen(); touch.tilt.centre(); } show('race'); }; $('restart').onclick = $('again').onclick = () => startRace(); $('quit').onclick = $('tomenu').onclick = toMenu;
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race') show('pause'); });
 const soundLabel = () => { $('sound').textContent = audio.muted ? 'Sound: off' : 'Sound: on'; };
 if (touch) audio.muted = store.get('muted', false); soundLabel(); $('sound').onclick = () => { audio.muted = !audio.muted; store.set('muted', audio.muted); soundLabel(); };
@@ -150,6 +156,16 @@ function keys() {
     else if (mode === 'pause' && (c === 'Escape' || c === 'KeyP')) show('race'); if (c === 'KeyM') { audio.muted = !audio.muted; soundLabel(); }
   }
 }
+function lapDone(d) { // runs after the race's own lap message, so it can add to it
+  if (!d) return; events();
+  hud.message(fmt(d.time), d.gap === null ? 'Your ghost is set. Beat it!' : d.saved ? `Faster by ${(-d.gap).toFixed(3)}. New ghost saved` : `${d.gap.toFixed(3)} slower than your ghost`, 3.5);
+}
+function ghostLap() { // poses the ghost and returns what the display needs
+  if (!trial || mode === 'menu') { ghostBike.group.visible = false; return null; }
+  const e = race.player, lap = ghosts.rival, t = race.time - e.lapStart, on = !!lap && race.phase === 'race' && t > 0.25 && t < lap.time; ghostBike.group.visible = on;
+  if (on) { lap.pose(t - DT + acc, ghostPose); /* bikes are drawn between the last two steps */ ghostBike.pose(0, ghostPose, false); ghostBike.flush(); }
+  return { rival: lap?.time, gap: lap && race.phase === 'race' && t > 1 ? t - lap.timeAt(e.progress - ghosts.laps * track.length) : null, ghost: on ? ghostPose : null };
+}
 function events() {
   for (const ev of race.events.splice(0)) {
     if (mode !== 'race') continue;
@@ -167,7 +183,7 @@ function frame(now) {
   const ctl = input.update(dt, race.player.bike.v); keys();
   if (!held) {
     if (mode === 'race' && !race.player.finished) Object.assign(race.player.bike.input, ctl);
-    acc += dt; let n = 0; while (acc >= DT) { if (n++ < 7) race.step(); acc -= DT; } events();
+    acc += dt; let n = 0; while (acc >= DT) { if (n++ < 7) { race.step(); if (trial && mode === 'race') lapDone(ghosts.step(race)); } acc -= DT; } events();
     if (mode === 'race') {
       if (race.phase === 'grid') { const l = race.countdown > 0.35 ? Math.max(0, Math.min(5, Math.floor(5.2 - race.countdown) + 1)) : 5; if (l !== lampN && l > 0) audio.beep(520); lampN = l; world.setLamps(l); } else { lampN = 0; world.setLamps(0); }
       if (race.player.finished && (over += dt) > 3.5) results();
@@ -178,14 +194,14 @@ function frame(now) {
   const a = acc / DT, mine = race.player.slot;
   for (const e of race.entries) { interpolate(e.bike, S[e.slot], a); fleet.pose(e.slot, S[e.slot], false); if (!held) { const b = e.bike, dx = b.x - camera.position.x, dz = b.z - camera.position.z; if (dx * dx + dz * dz < 25000) fx.bike(b, dt); } }
   if (camMode === 2 && mode !== 'menu') fleet.pose(mine, S[mine], !race.player.bike.crash);
-  fleet.flush(); if (!held) { updateCamera(dt, a); fx.update(dt, renderer.domElement.height); }
+  const versus = ghostLap(); fleet.flush(); if (!held) { updateCamera(dt, a); fx.update(dt, renderer.domElement.height); }
   const me = race.player.bike; world.guideU.v.value = me.v; world.guideU.me.value = me.loc.s;
   if (world.tufts) for (const m of world.tufts) { const c = m.boundingSphere.center; m.visible = (c.x - camera.position.x) ** 2 + (c.z - camera.position.z) ** 2 < 130 ** 2; }
   audio.update(race.bikes, me, camera.position, tv.set(1, 0, 0).applyQuaternion(camera.quaternion), mode === 'race' && !held);
-  if (mode === 'race') hud.update(race, dt, colors);
+  if (mode === 'race') hud.update(race, dt, colors, versus);
   renderer.render(scene, camera); stats.cpu += (performance.now() - t0 - stats.cpu) * 0.05;
   frames++; if (now - fpsT > 500) { hud.text('fps', `${Math.round((frames * 1000) / (now - fpsT))} fps`); fpsT = now; frames = 0; }
 }
 attract(); world.guide.visible = false; show('menu');
-renderer.compileAsync(scene, camera).then(() => { $('go').disabled = false; $('go').textContent = 'Start race'; last = performance.now(); requestAnimationFrame(frame); });
-if (import.meta.env.DEV) window.__g = { get race() { return race; }, get mode() { return mode; }, renderer, res, stats, camera, scene, input, get world() { return world; }, set cam(v) { camMode = v; }, S, fleet, audio };
+renderer.compileAsync(scene, camera).then(() => { $('go').disabled = $('tt').disabled = false; $('go').textContent = 'Start race'; last = performance.now(); requestAnimationFrame(frame); });
+if (import.meta.env.DEV) window.__g = { get race() { return race; }, get mode() { return mode; }, renderer, res, stats, camera, scene, input, get world() { return world; }, set cam(v) { camMode = v; }, S, fleet, audio, ghosts, ghostBike, step(n) { for (let i = 0; i < n; i++) { race.step(); if (trial) lapDone(ghosts.step(race)); } } };

@@ -24,7 +24,7 @@ Open the address Vite prints, in a browser with WebGL 2.
 | `npm run dev` | Development server |
 | `npm run build` | Production build in `dist/` |
 | `npm run preview` | Serve the production build |
-| `npm test` | Headless physics, track, race and tilt tests |
+| `npm test` | Headless physics, track, race, ghost and tilt tests |
 
 ## Controls
 
@@ -67,6 +67,7 @@ New to it? Set **Riding aids** to "Full + auto braking" and leave the racing lin
 - NPC riders use the same physics as the player, with no rubber-banding. They overtake, slipstream and leave racing room.
 - Three skill levels, three levels of riding aids, and automatic or manual gearbox.
 - Chase, close and first-person cameras.
+- Time trial with a ghost: ride alone against a see-through replay of your best lap, with a live gap in seconds.
 - Lap timing, live standings, minimap and a track record saved in the browser.
 
 ## Performance
@@ -80,7 +81,7 @@ If it still runs slowly, choose a lower **Graphics** setting in the menu.
 ## Code layout
 
 ```
-src/sim/     Track, bike physics, NPC riders, race rules (no rendering code)
+src/sim/     Track, bike physics, NPC riders, race rules, ghost laps (no rendering code)
 src/view/    Sky, scenery, bikes and riders, particles, textures
 src/main.js  Game loop, cameras, menus, adaptive resolution
 src/audio.js, src/input.js, src/hud.js

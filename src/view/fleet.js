@@ -230,22 +230,29 @@ export const LIVERIES = [
   ['#0f7f86', '#f0f0f0', 'Teal'], ['#8a0f24', '#d3a13a', 'Bordeaux'], ['#8fb7e8', '#10305e', 'Sky'], ['#d94a8c', '#1b1b22', 'Magenta'],
 ];
 
+// See-through bike for the ghost lap: bright at the edges, and fading out close to the camera so it never blocks the view.
+const ghostMaterial = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+  vertexShader: 'varying vec3 n, p; void main(){ mat4 m = modelViewMatrix * instanceMatrix; vec4 q = m * vec4(position, 1.); n = mat3(m) * normal; p = q.xyz; gl_Position = projectionMatrix * q; }',
+  fragmentShader: 'varying vec3 n, p; void main(){ float f = 1. - abs(dot(normalize(n), normalize(p))); gl_FragColor = vec4(mix(vec3(.10,.55,.95), vec3(.75,.97,1.), f), (.16 + .6*f*f) * smoothstep(2.2, 7., length(p))); \n#include <colorspace_fragment>\n }' });
+
 export class Fleet {
-  constructor(scene, max = 12) {
+  constructor(scene, max = 12, ghost = false) {
     buildParts(); this.max = max; this.meshes = {}; this.group = new THREE.Group(); scene.add(this.group);
-    for (const [k, [geo, mat, per]] of Object.entries(PART)) {
+    const see = ghost && ghostMaterial();
+    for (const [k, [geo, solid, per]] of Object.entries(PART)) {
+      const mat = see || solid;
       const m = new THREE.InstancedMesh(geo, mat, max * per); m.userData.per = per;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = !['glove', 'hump', 'glass', 'metal'].includes(k); // tiny parts are lost in the shadow anyway
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = !ghost && !['glove', 'hump', 'glass', 'metal'].includes(k); // tiny parts are lost in the shadow anyway
       m.receiveShadow = ['paint', 'accent', 'dark', 'torso', 'thigh'].includes(k);
       for (let i = 0; i < max * per; i++) { m.setMatrixAt(i, ZERO); m.setColorAt(i, new THREE.Color(1, 1, 1)); }
-      if (PATTERN[k]) { const g = (m.geometry = geo.clone()); g.setAttribute('second', new THREE.InstancedBufferAttribute(new Float32Array(max * per * 3).fill(1), 3)); }
+      if (PATTERN[k] && !ghost) { const g = (m.geometry = geo.clone()); g.setAttribute('second', new THREE.InstancedBufferAttribute(new Float32Array(max * per * 3).fill(1), 3)); }
       this.meshes[k] = m; this.group.add(m);
     }
     // soft contact shadow: grounds the bikes even where the shadow map is coarse
     const c = document.createElement('canvas'); c.width = 64; c.height = 32; const g = c.getContext('2d');
     g.scale(1, 0.5); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     this.blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.3, 0.85).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), max);
-    this.blob.frustumCulled = false; this.group.add(this.blob);
+    this.blob.frustumCulled = false; this.blob.visible = !ghost; this.group.add(this.blob);
     this.J = {}; for (const k of ['pelvis', 'neck', 'head', 'shoulder', 'hand', 'elbow', 'hip', 'knee', 'foot', 'h1', 'h2', 'lat', 'tip']) this.J[k] = V();
     this.eye = V(); this.base = M4(); this.body = M4(); this.front = M4(); this.root = M4();
   }

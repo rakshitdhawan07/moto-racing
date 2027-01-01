@@ -15,17 +15,23 @@ export class Hud {
   text(id, v) { if (this.c[id] !== v) { this.c[id] = v; $(id).textContent = v; } } // touch the DOM only on change
   cls(id, c, on) { const k = id + c; if (this.c[k] !== on) { this.c[k] = on; $(id).classList.toggle(c, on); } }
   message(t, sub = '', dur = 2.2) { this.text('msg', t); this.text('submsg', sub); this.msgT = dur; this.cls('msgbox', 'show', true); }
-  update(race, dt, colors) {
+  // trial: { rival: seconds or undefined, gap: seconds or null, ghost: pose or null } in time trial, otherwise null
+  update(race, dt, colors, trial = null) {
     if ((this.msgT -= dt) <= 0) this.cls('msgbox', 'show', false);
     const e = race.player, b = e.bike, F = this.frame++;
     this.text('speed', String(Math.round(b.v * 3.6))); this.text('gear', b.v < 0.5 && race.phase === 'grid' ? 'N' : String(b.gear)); this.#tach(b);
     this.cls('tc', 'on', b.tcActive); this.cls('abs', 'on', b.absActive); this.cls('draft', 'on', b.draft > 0.08);
+    this.cls('hud', 'trial', !!trial);
     if (F % 3) return;
     this.text('lean', `${Math.abs(Math.round((b.lean * 180) / Math.PI))}°`);
-    this.text('pos', String(e.pos)); this.text('tot', `/${race.entries.length}`); this.text('lap', `${Math.min(e.lap, race.laps)}/${race.laps}`);
+    this.text('pos', String(e.pos)); this.text('tot', `/${race.entries.length}`); this.text('lap', trial ? String(e.lap) : `${Math.min(e.lap, race.laps)}/${race.laps}`);
     this.text('cur', fmt(race.phase === 'grid' ? 0 : race.time - e.lapStart)); this.text('best', fmt(e.best)); this.text('last', fmt(e.laps.at(-1)));
-    if (F % 15 === 0) this.#tower(race, colors);
+    if (trial) {
+      const g = trial.gap, n = e.laps.length; this.text('rival', trial.rival ? fmt(trial.rival) : 'None yet'); this.text('laps', e.laps.slice(-4).map((t, i) => `${Math.max(0, n - 4) + i + 1}   ${fmt(t)}`).join('\n'));
+      this.text('delta', g === null ? '' : `${g < 0 ? '−' : '+'}${Math.abs(g).toFixed(2)}`); this.cls('delta', 'up', g !== null && g < 0);
+    } else { this.text('delta', ''); if (F % 15 === 0) this.#tower(race, colors); }
     const g = this.mg; g.clearRect(0, 0, 380, 270); g.drawImage(this.bg, 0, 0);
+    if (trial?.ghost) { const [x, y] = this.mp(trial.ghost.x, trial.ghost.z); g.beginPath(); g.arc(x, y, 8, 0, 7); g.fillStyle = '#7fe3ff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0b0d10'; g.stroke(); }
     for (const q of [...race.entries].sort((a, z) => a.isPlayer - z.isPlayer)) { const [x, y] = this.mp(q.bike.x, q.bike.z); g.beginPath(); g.arc(x, y, q.isPlayer ? 9 : 6, 0, 7); g.fillStyle = q.isPlayer ? '#e10600' : colors[q.slot][0]; g.fill(); g.lineWidth = q.isPlayer ? 3 : 1.5; g.strokeStyle = q.isPlayer ? '#fff' : '#0b0d10'; g.stroke(); }
   }
   #tach(b) {
