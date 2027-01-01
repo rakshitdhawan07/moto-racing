@@ -16,6 +16,7 @@ export class Input {
     const g = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected && p.mapping === 'standard'); this.pad = g ?? null;
     if (g) { const x = g.axes[0], dz = Math.abs(x) < 0.08 ? 0 : (Math.abs(x) - 0.08) / 0.92, st = Math.sign(x) * dz ** 1.4; if (dz) o.steer = st; o.throttle = Math.max(o.throttle, g.buttons[7].value); o.brake = Math.max(o.brake, g.buttons[6].value); o.rear = Math.max(o.rear, g.buttons[1].value); this.back ||= g.buttons[10]?.pressed;
       [[0, 'KeyE'], [2, 'KeyQ'], [3, 'KeyC'], [9, 'Escape'], [8, 'KeyR']].forEach(([b, c]) => { const d = g.buttons[b]?.pressed; if (d && !this.pb[b]) this.pressed.push(c); this.pb[b] = d; }); }
+    if (this.touch) { const t = this.touch.update(dt); if (t.steer) o.steer = t.steer; for (const k of ['throttle', 'brake', 'rear']) o[k] = Math.max(o[k], t[k]); }
     return o;
   }
 }

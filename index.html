@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Apex 1000">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png">
 <title>Apex 1000: Superbike Racing</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/src/style.css">
 </head>
@@ -13,6 +15,14 @@
   <div id="br"><canvas id="tach" width="440" height="46"></canvas><div class="dash"><span id="gear">N</span><span id="speed">0</span><small>km/h</small><span class="lean"><b id="lean">0°</b><small>lean</small></span></div><div class="lights"><i id="tc">TC</i><i id="abs">ABS</i><i id="draft">SLIPSTREAM</i></div></div>
   <div id="msgbox"><div id="msg"></div><div id="submsg"></div></div>
   <div id="fps"></div>
+  <div id="pads" hidden>
+    <div id="pSteer"><span>◄ drag to steer ►</span></div>
+    <div id="pBrk" class="pedal"><i id="fBrk"></i><span>BRAKE</span></div><div id="pThr" class="pedal"><i id="fThr"></i><span>GAS</span></div>
+    <button id="bRear" type="button" tabindex="-1">REAR<br>BRAKE</button>
+    <div id="gearpad"><button id="bUp" type="button" tabindex="-1" aria-label="Gear up">+</button><button id="bDown" type="button" tabindex="-1" aria-label="Gear down">−</button></div>
+    <div id="tools"><button id="bPause" type="button" tabindex="-1">PAUSE</button><button id="bCam" type="button" tabindex="-1">VIEW</button><button id="bReset" type="button" tabindex="-1">RESET</button></div>
+    <div id="bar"><i id="dot"></i></div>
+  </div>
 </div>
 <div id="menu" class="screen">
   <div class="panel">
@@ -26,12 +36,16 @@
       <label>Racing line<select name="line"><option value="on" selected>On</option><option value="off">Off</option></select></label>
       <label>Bike<select name="livery"></select></label>
       <label>Graphics<select name="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+      <label class="t">Steering<select name="steering"><option value="tilt" selected>Tilt the phone</option><option value="touch">Left thumb</option></select></label>
+      <label class="t">Tilt sensitivity<input type="range" name="sens" min="1" max="10" value="5"></label>
       <button id="go" type="submit" disabled>Loading</button>
     </form>
   </div>
   <div class="keys"><span><kbd>↑</kbd> throttle</span><span><kbd>↓</kbd> brake</span><span><kbd>←</kbd><kbd>→</kbd> lean</span><span><kbd>Space</kbd> rear brake</span><span><kbd>C</kbd> camera</span><span><kbd>V</kbd> look back</span><span><kbd>R</kbd> reset</span><span><kbd>M</kbd> mute</span><span><kbd>Esc</kbd> pause</span><span>WASD and gamepads work too</span></div>
+  <div class="tips t">Hold the phone sideways. Slide up the pedals for more gas or brake. How you hold it when the lights go out counts as straight ahead.</div>
 </div>
-<div id="pause" class="screen" hidden><div class="panel"><h2>Paused</h2><button id="resume">Resume</button><button id="restart" class="alt">Restart race</button><button id="quit" class="alt">Quit to menu</button></div></div>
+<div id="pause" class="screen" hidden><div class="panel"><h2>Paused</h2><label class="t sens">Tilt sensitivity<input id="psens" type="range" min="1" max="10" value="5"></label><p class="t">Hold the phone level when you tap Resume: that sets straight ahead.</p><button id="resume">Resume</button><button id="restart" class="alt">Restart race</button><button id="quit" class="alt">Quit to menu</button></div></div>
 <div id="results" class="screen" hidden><div class="panel wide"><h2 id="rtitle"></h2><table><thead><tr><th></th><th>Rider</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="rows"></tbody></table><button id="again">Race again</button><button id="tomenu" class="alt">Menu</button></div></div>
+<div id="rotate" hidden><b>Turn your phone sideways</b><span>The race is waiting for you</span></div>
 <script type="module" src="/src/main.js"></script>
 </body></html>

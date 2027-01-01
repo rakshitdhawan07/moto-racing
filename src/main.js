@@ -7,11 +7,13 @@ import { Effects } from './view/effects.js';
 import { bakeSky, SUN, HORIZON } from './view/sky.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
+import { TOUCH, TouchControls, fullTilt } from './touch.js';
 import { Hud, fmt, ord } from './hud.js';
 
 const $ = (id) => document.getElementById(id), form = $('opts');
 LIVERIES.forEach((l, i) => form.livery.add(new Option(l[2], i)));
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('apex.' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('apex.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
+if (TOUCH) { form.quality.value = 'low'; form.opponents.value = '5'; form.gears.options[1].text = 'Manual (+ and − buttons)'; } // gentler defaults for phones
 for (const [k, v] of Object.entries(store.get('opts', {}))) if (form[k]) form[k].value = v;
 const opts = () => Object.fromEntries(new FormData(form));
 
@@ -23,8 +25,10 @@ scene.fog = new THREE.FogExp2(HORIZON.clone().multiplyScalar(0.95), 0.00085);
 bakeSky(renderer, scene); scene.environmentIntensity = 0.7;
 const sun = new THREE.DirectionalLight('#fff0d8', 3.6); sun.castShadow = true; scene.add(sun, sun.target);
 const Q = { low: { shadow: 1024, area: 26, max: 0.9 }, medium: { shadow: 2048, area: 38, max: 1.25 }, high: { shadow: 3072, area: 60, max: 2 } };
+if (TOUCH) { Q.low.max = 1.5; Q.medium.max = 2; Q.high.max = 3; } // small, dense screens: these are still fewer pixels than a PC window
 let quality = opts().quality, world = new World(scene, track, quality);
 const fleet = new Fleet(scene), fx = new Effects(scene), hud = new Hud(track), input = new Input(), audio = new Audio();
+const touch = TOUCH ? (input.touch = new TouchControls((c) => input.pressed.push(c))) : null; hud.compact = TOUCH;
 
 // --- adaptive resolution: hold the display's frame rate by trading pixels --------
 const res = { scale: 1, avg: 16.7, t: 0, ceil: 9, good: 0, target: 16.7, trial: null };
@@ -62,18 +66,27 @@ function setRace(o, attract) {
 }
 const attract = () => setRace({ laps: 99, opponents: 7, level: 'medium', playerAI: true }, true);
 async function startRace() {
-  const o = opts(); store.set('opts', o);
+  audio.start(); const o = opts(), note = touch ? await touch.begin(o) : ''; if (touch) $('psens').value = o.sens;
+  store.set('opts', o);
   if (o.quality !== quality) { quality = o.quality; scene.remove(world.group); world.dispose(); world = new World(scene, track, quality); applyQuality(); }
-  audio.start(); setRace({ laps: +o.laps, opponents: +o.opponents, level: o.level, assists: o.assists, autoGears: o.gears === 'auto' });
+  setRace({ laps: +o.laps, opponents: +o.opponents, level: o.level, assists: o.assists, autoGears: o.gears === 'auto' });
   world.guide.visible = o.line === 'on'; show('race'); document.activeElement?.blur();
   updateCamera(0.016, 1); await renderer.compileAsync(scene, camera); last = performance.now();
+  if (note) hud.message('Touch steering', `${note}: drag your left thumb to steer`, 4);
 }
-function show(m) { mode = m; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('results').hidden = m !== 'results'; $('hud').hidden = m === 'menu' || m === 'results'; }
+function show(m) { mode = m; $('menu').hidden = m !== 'menu'; $('pause').hidden = m !== 'pause'; $('results').hidden = m !== 'results'; $('hud').hidden = m === 'menu' || m === 'results'; if (touch) { touch.release(); touch.awake(m === 'race'); } }
 function toMenu() { attract(); world.guide.visible = false; show('menu'); }
 form.addEventListener('submit', (e) => { e.preventDefault(); startRace(); });
 form.livery.addEventListener('change', () => { const i = race.player.slot; colors[i] = LIVERIES[+form.livery.value]; fleet.setLivery(i, colors[i][0], colors[i][1]); });
-$('resume').onclick = () => show('race'); $('restart').onclick = $('again').onclick = startRace; $('quit').onclick = $('tomenu').onclick = toMenu;
+$('resume').onclick = () => { if (touch) { audio.start(); touch.fullscreen(); touch.tilt.centre(); } show('race'); }; $('restart').onclick = $('again').onclick = startRace; $('quit').onclick = $('tomenu').onclick = toMenu;
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race') show('pause'); });
+const sideways = () => !touch || innerWidth >= innerHeight;
+if (touch) {
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && mode === 'race') show('pause'); });
+  $('psens').addEventListener('input', () => { form.sens.value = $('psens').value; touch.tilt.full = fullTilt(form.sens.value); store.set('opts', opts()); });
+  // Phones may drop the graphics context in the background; the baked sky and textures go with it.
+  renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
+}
 
 function results() {
   const me = race.player; $('rtitle').textContent = me.pos === 1 ? 'You won' : `You finished ${ord(me.pos)}`;
@@ -145,24 +158,25 @@ export const stats = { cpu: 0 };
 function frame(now) {
   requestAnimationFrame(frame);
   const ms = now - last; last = now; const dt = Math.min(0.05, Math.max(0, ms / 1000)), t0 = performance.now(); if (mode !== 'pause') adapt(ms);
+  const held = mode === 'pause' || (mode === 'race' && !sideways()); if (touch) { const turn = mode === 'race' && held; if ($('rotate').hidden === turn) $('rotate').hidden = !turn; if (mode === 'race' && race.phase === 'grid') touch.tilt.centre(); } // however you hold it at lights out is straight ahead
   const ctl = input.update(dt, race.player.bike.v); keys();
-  if (mode !== 'pause') {
+  if (!held) {
     if (mode === 'race' && !race.player.finished) Object.assign(race.player.bike.input, ctl);
     acc += dt; let n = 0; while (acc >= DT) { if (n++ < 7) race.step(); acc -= DT; } events();
     if (mode === 'race') {
       if (race.phase === 'grid') { const l = race.countdown > 0.35 ? Math.max(0, Math.min(5, Math.floor(5.2 - race.countdown) + 1)) : 5; if (l !== lampN && l > 0) audio.beep(520); lampN = l; world.setLamps(l); } else { lampN = 0; world.setLamps(0); }
       if (race.player.finished && (over += dt) > 3.5) results();
-      const b = race.player.bike, rel = Math.cos(b.psi - track.psi[b.loc.i]); wrong = rel < -0.3 && b.v > 4 && !b.crash ? wrong + dt : 0; if (wrong > 0.8) { hud.message('WRONG WAY', 'Press R to reset', 0.4); }
+      const b = race.player.bike, rel = Math.cos(b.psi - track.psi[b.loc.i]); wrong = rel < -0.3 && b.v > 4 && !b.crash ? wrong + dt : 0; if (wrong > 0.8) { hud.message('WRONG WAY', touch ? 'Tap the reset button' : 'Press R to reset', 0.4); }
       if (b.crash && b.crash.t < 0.05) { hud.message(b.crash.type === 'highside' ? 'HIGHSIDE' : 'CRASHED', { lowside: 'Asked too much of the tyres', highside: 'Wheel left the ground or the rear snapped', impact: 'Contact' }[b.crash.type], 2.4); audio.thump(0.9, 160, 0.5); } else if (b.hit > 2) audio.thump(0.35, 180, 0.15);
     }
   }
   const a = acc / DT, mine = race.player.slot;
-  for (const e of race.entries) { interpolate(e.bike, S[e.slot], a); fleet.pose(e.slot, S[e.slot], false); if (mode !== 'pause') { const b = e.bike, dx = b.x - camera.position.x, dz = b.z - camera.position.z; if (dx * dx + dz * dz < 25000) fx.bike(b, dt); } }
+  for (const e of race.entries) { interpolate(e.bike, S[e.slot], a); fleet.pose(e.slot, S[e.slot], false); if (!held) { const b = e.bike, dx = b.x - camera.position.x, dz = b.z - camera.position.z; if (dx * dx + dz * dz < 25000) fx.bike(b, dt); } }
   if (camMode === 2 && mode !== 'menu') fleet.pose(mine, S[mine], !race.player.bike.crash);
-  fleet.flush(); if (mode !== 'pause') { updateCamera(dt, a); fx.update(dt, renderer.domElement.height); }
+  fleet.flush(); if (!held) { updateCamera(dt, a); fx.update(dt, renderer.domElement.height); }
   const me = race.player.bike; world.guideU.v.value = me.v; world.guideU.me.value = me.loc.s;
   if (world.tufts) for (const m of world.tufts) { const c = m.boundingSphere.center; m.visible = (c.x - camera.position.x) ** 2 + (c.z - camera.position.z) ** 2 < 130 ** 2; }
-  audio.update(race.bikes, me, camera.position, tv.set(1, 0, 0).applyQuaternion(camera.quaternion), mode === 'race');
+  audio.update(race.bikes, me, camera.position, tv.set(1, 0, 0).applyQuaternion(camera.quaternion), mode === 'race' && !held);
   if (mode === 'race') hud.update(race, dt, colors);
   renderer.render(scene, camera); stats.cpu += (performance.now() - t0 - stats.cpu) * 0.05;
   frames++; if (now - fpsT > 500) { hud.text('fps', `${Math.round((frames * 1000) / (now - fpsT))} fps`); fpsT = now; frames = 0; }

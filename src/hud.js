@@ -34,7 +34,7 @@ export class Hud {
     for (let i = 0; i < n; i++) { const f = i / n, h = 16 + 28 * f ** 1.6; g.fillStyle = f < r ? (flash ? '#4aa3ff' : f > 0.9 ? '#ff2a1c' : f > 0.78 ? '#ffc21a' : '#f3f4f5') : 'rgba(255,255,255,.16)'; g.fillRect(i * 10, H - h, 7, h); }
   }
   #tower(race, colors) {
-    const me = race.player, L = race.order, box = $('tower'); while (box.children.length < L.length) { const d = document.createElement('div'); d.innerHTML = '<b></b><i></i><span></span><em></em>'; box.append(d); } while (box.children.length > L.length) box.lastChild.remove();
-    L.forEach((e, i) => { const d = box.children[i], gap = (e.progress - me.progress) / Math.max(15, Math.max(me.bike.v, e.bike.v)); const s = `${i}|${e.name}|${e.isPlayer ? '' : (gap > 0 ? '−' : '+') + Math.abs(gap).toFixed(1)}`; if (d._s === s) return; d._s = s; const [b, c, n, g] = d.children; b.textContent = i + 1; c.style.background = colors[e.slot][0]; n.textContent = e.name; g.textContent = s.split('|')[2]; d.className = e.isPlayer ? 'me' : ''; });
+    const me = race.player, at = race.order.indexOf(me), from = this.compact ? Math.max(0, Math.min(at - 1, race.order.length - 3)) : 0, L = this.compact ? race.order.slice(from, from + 3) : race.order, box = $('tower'); while (box.children.length < L.length) { const d = document.createElement('div'); d.innerHTML = '<b></b><i></i><span></span><em></em>'; box.append(d); } while (box.children.length > L.length) box.lastChild.remove();
+    L.forEach((e, i) => { const d = box.children[i], gap = (e.progress - me.progress) / Math.max(15, Math.max(me.bike.v, e.bike.v)); const s = `${from + i}|${e.name}|${e.isPlayer ? '' : (gap > 0 ? '−' : '+') + Math.abs(gap).toFixed(1)}`; if (d._s === s) return; d._s = s; const [b, c, n, g] = d.children; b.textContent = from + i + 1; c.style.background = colors[e.slot][0]; n.textContent = e.name; g.textContent = s.split('|')[2]; d.className = e.isPlayer ? 'me' : ''; });
   }
 }
