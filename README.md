@@ -54,6 +54,7 @@ The same link works on phones, which get their own controls. Hold the phone side
 
 - However you hold the phone when the lights go out counts as straight ahead. To set it again, pause, hold the phone level and tap Resume.
 - Phones start with auto braking on, Club-level opponents and low graphics. Change any of these in the menu.
+- Turn sound on or off from the pause menu. On iPhones running iOS 16.4 or later it also plays in silent mode.
 - Tilt sensitivity is in the main menu and the pause menu.
 - On an iPhone, allow motion access when Safari asks. For full screen, use Share, then **Add to Home Screen**.
 - Browsers only share tilt readings with `https` pages, so tilt does not work from a dev server opened over plain `http` on your network.

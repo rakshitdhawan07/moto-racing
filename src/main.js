@@ -83,6 +83,8 @@ form.addEventListener('submit', (e) => { e.preventDefault(); startRace(); });
 form.livery.addEventListener('change', () => { const i = race.player.slot; colors[i] = LIVERIES[+form.livery.value]; fleet.setLivery(i, colors[i][0], colors[i][1]); });
 $('resume').onclick = () => { if (touch) { audio.start(); touch.fullscreen(); touch.tilt.centre(); } show('race'); }; $('restart').onclick = $('again').onclick = startRace; $('quit').onclick = $('tomenu').onclick = toMenu;
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'race') show('pause'); });
+const soundLabel = () => { $('sound').textContent = audio.muted ? 'Sound: off' : 'Sound: on'; };
+if (touch) audio.muted = store.get('muted', false); soundLabel(); $('sound').onclick = () => { audio.muted = !audio.muted; store.set('muted', audio.muted); soundLabel(); };
 const sideways = () => !touch || innerWidth >= innerHeight;
 if (touch) {
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && mode === 'race') show('pause'); });
@@ -145,7 +147,7 @@ const sunQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lo
 function keys() {
   for (const c of input.take()) {
     if (mode === 'race') { if (c === 'KeyC') { camMode = (camMode + 1) % 3; store.set('cam', camMode); } else if (c === 'KeyR') race.respawnPlayer(); else if (c === 'KeyE') race.player.bike.input.up = true; else if (c === 'KeyQ') race.player.bike.input.down = true; else if (c === 'Escape' || c === 'KeyP') show('pause'); }
-    else if (mode === 'pause' && (c === 'Escape' || c === 'KeyP')) show('race'); if (c === 'KeyM') audio.muted = !audio.muted;
+    else if (mode === 'pause' && (c === 'Escape' || c === 'KeyP')) show('race'); if (c === 'KeyM') { audio.muted = !audio.muted; soundLabel(); }
   }
 }
 function events() {
@@ -186,4 +188,4 @@ function frame(now) {
 }
 attract(); world.guide.visible = false; show('menu');
 renderer.compileAsync(scene, camera).then(() => { $('go').disabled = false; $('go').textContent = 'Start race'; last = performance.now(); requestAnimationFrame(frame); });
-if (import.meta.env.DEV) window.__g = { get race() { return race; }, get mode() { return mode; }, renderer, res, stats, camera, scene, input, get world() { return world; }, set cam(v) { camMode = v; }, S, fleet };
+if (import.meta.env.DEV) window.__g = { get race() { return race; }, get mode() { return mode; }, renderer, res, stats, camera, scene, input, get world() { return world; }, set cam(v) { camMode = v; }, S, fleet, audio };

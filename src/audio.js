@@ -15,7 +15,8 @@ function cycleBuffer(ctx, bright, seed) {
 export class Audio {
   constructor() { this.on = false; this.muted = false; }
   start() {
-    if (this.on) { this.ctx.resume(); return; }
+    if (this.on) { this.wake(); return; }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older iPhones */ } // otherwise the silent switch mutes the game
     const C = (this.ctx = new AudioContext({ latencyHint: 'interactive' })); this.on = true;
     this.master = C.createGain(); this.master.gain.value = 0.0; const comp = C.createDynamicsCompressor(); this.master.connect(comp).connect(C.destination);
     const A = cycleBuffer(C, true, 11), B = cycleBuffer(C, false, 7), nb = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -24,7 +25,11 @@ export class Audio {
     this.me = engine(0.5); this.others = [engine(0.4), engine(0.4), engine(0.4)];
     const nz = (type, f, q) => { const fl = C.createBiquadFilter(), g = C.createGain(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; fl.connect(g).connect(this.master); loop(nb, fl); return { fl, g }; };
     this.wind = nz('bandpass', 500, 0.5); this.squeal = nz('bandpass', 1500, 9); this.gravel = nz('lowpass', 420, 0.8); this.crowd = nz('bandpass', 750, 0.7); this.noise = nb;
+    // Calls, alarms and screen locks stop the sound; iPhones only let a finished tap bring it back.
+    for (const t of ['touchend', 'click']) addEventListener(t, () => this.wake(), { passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.ctx.suspend().catch(() => {}); else this.wake(); }); // no frames run in the background to fade it out
   }
+  wake() { if (this.on && !document.hidden && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }
   set(p, v, k = 0.03) { p.setTargetAtTime(v, this.ctx.currentTime, k); }
   drive(e, rpm, thr, vol, pan = 0, dop = 1) { const r = (rpm / 6000) * dop, k = 0.02; this.set(e.A.playbackRate, r, k); this.set(e.B.playbackRate, r, k); this.set(e.a.gain, 0.12 + 0.88 * thr, 0.04); this.set(e.b.gain, 0.75 - 0.45 * thr, 0.04); this.set(e.lp.frequency, 900 + rpm * 0.28 + thr * 5200, 0.04); this.set(e.g.gain, vol * e.vol * (0.45 + 0.55 * Math.min(1, rpm / 11000)), 0.05); this.set(e.pan.pan, Math.max(-1, Math.min(1, pan)), 0.05); }
   thump(v = 0.4, f = 140, dur = 0.2) { if (!this.on) return; const C = this.ctx, s = C.createBufferSource(), l = C.createBiquadFilter(), g = C.createGain(); s.buffer = this.noise; l.type = 'lowpass'; l.frequency.value = f * 5; g.gain.setValueAtTime(v, C.currentTime); g.gain.exponentialRampToValueAtTime(0.001, C.currentTime + dur); s.connect(l).connect(g).connect(this.master); s.start(0, Math.random()); s.stop(C.currentTime + dur); }
