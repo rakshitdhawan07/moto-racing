@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apex 1000: Superbike Racing</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas><div id="vig"></div>
+<div id="hud" hidden>
+  <div id="tl"><div class="posbox"><span id="pos">1</span><span id="tot">/8</span></div><div id="tower"></div></div>
+  <div id="tr"><div class="row"><label>LAP</label><b id="lap">1/3</b></div><div class="row big"><b id="cur">0:00.000</b></div><div class="row"><label>LAST</label><b id="last"></b></div><div class="row"><label>BEST</label><b id="best"></b></div><canvas id="map"></canvas></div>
+  <div id="br"><canvas id="tach" width="440" height="46"></canvas><div class="dash"><span id="gear">N</span><span id="speed">0</span><small>km/h</small><span class="lean"><b id="lean">0°</b><small>lean</small></span></div><div class="lights"><i id="tc">TC</i><i id="abs">ABS</i><i id="draft">SLIPSTREAM</i></div></div>
+  <div id="msgbox"><div id="msg"></div><div id="submsg"></div></div>
+  <div id="fps"></div>
+</div>
+<div id="menu" class="screen">
+  <div class="panel">
+    <h1>APEX<em>1000</em></h1>
+    <form id="opts">
+      <label>Laps<select name="laps"><option>1</option><option selected>3</option><option>5</option><option>10</option></select></label>
+      <label>Opponents<select name="opponents"><option>3</option><option>5</option><option selected>7</option><option>11</option></select></label>
+      <label>Rider skill<select name="level"><option value="easy">Club</option><option value="medium" selected>National</option><option value="hard">World class</option></select></label>
+      <label>Riding aids<select name="assists"><option value="beginner">Full + auto braking</option><option value="standard" selected>TC + ABS</option><option value="pro">None (you can crash easily)</option></select></label>
+      <label>Gearbox<select name="gears"><option value="auto" selected>Automatic</option><option value="manual">Manual (E up, Q down)</option></select></label>
+      <label>Racing line<select name="line"><option value="on" selected>On</option><option value="off">Off</option></select></label>
+      <label>Bike<select name="livery"></select></label>
+      <label>Graphics<select name="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+      <button id="go" type="submit" disabled>Loading</button>
+    </form>
+  </div>
+  <div class="keys"><span><kbd>↑</kbd> throttle</span><span><kbd>↓</kbd> brake</span><span><kbd>←</kbd><kbd>→</kbd> lean</span><span><kbd>Space</kbd> rear brake</span><span><kbd>C</kbd> camera</span><span><kbd>V</kbd> look back</span><span><kbd>R</kbd> reset</span><span><kbd>M</kbd> mute</span><span><kbd>Esc</kbd> pause</span><span>WASD and gamepads work too</span></div>
+</div>
+<div id="pause" class="screen" hidden><div class="panel"><h2>Paused</h2><button id="resume">Resume</button><button id="restart" class="alt">Restart race</button><button id="quit" class="alt">Quit to menu</button></div></div>
+<div id="results" class="screen" hidden><div class="panel wide"><h2 id="rtitle"></h2><table><thead><tr><th></th><th>Rider</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="rows"></tbody></table><button id="again">Race again</button><button id="tomenu" class="alt">Menu</button></div></div>
+<script type="module" src="/src/main.js"></script>
+</body></html>
